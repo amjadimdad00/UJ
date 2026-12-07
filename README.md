@@ -168,7 +168,7 @@ Moderation commands require appropriate Discord permissions, and actions are sub
 | `/ban`                  | Ban a user, with an optional message-deletion period.                       |
 | `/unban`                | Unban a user by Discord ID.                                                 |
 | `/timeout`              | Apply a timeout of up to 28 days.                                           |
-| `/untimeout`            | Remove a member's timeout.                                                  |
+| `/cleartimeout`         | Remove a member's timeout.                                                  |
 | `/mute` · `/unmute`     | Mute or unmute a member in voice chat.                                      |
 | `/warn`                 | Issue and record a manual warning.                                          |
 | `/violations`           | View a member's moderation history privately.                               |

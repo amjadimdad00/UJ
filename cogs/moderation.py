@@ -630,7 +630,7 @@ class Moderation(commands.Cog):
 
     @app_commands.command(description="Remove timeout")
     @perms(moderate_members=True)
-    async def untimeout(self, i: discord.Interaction, member: discord.Member):
+    async def cleartimeout(self, i: discord.Interaction, member: discord.Member):
         if await deny(i, member):
             return
         await i.response.defer(thinking=True)
