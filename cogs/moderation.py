@@ -142,7 +142,10 @@ def _authorized_moderator(user, guild) -> bool:
 
 
 def _violations_permission_check(interaction: discord.Interaction) -> bool:
-    return _authorized_moderator(interaction.user, interaction.guild)
+    return is_special_user(interaction.user.id) or _authorized_moderator(
+        interaction.user,
+        interaction.guild,
+    )
 
 
 class ViolationsReportView(discord.ui.View):
@@ -150,24 +153,31 @@ class ViolationsReportView(discord.ui.View):
         self,
         requester_id: int,
         pages: list[discord.Embed],
+        *,
+        delete_on_close: bool = False,
     ) -> None:
         super().__init__(timeout=300)
         self.requester_id = requester_id
         self.pages = pages
         self.page_index = 0
+        self.delete_on_close = delete_on_close
         self._sync_buttons()
+
+    async def on_timeout(self) -> None:
+        if self.delete_on_close and self.message is not None:
+            try:
+                await self.message.delete()
+            except discord.NotFound:
+                pass
 
     def _sync_buttons(self) -> None:
         self.previous.disabled = self.page_index == 0
         self.next.disabled = self.page_index >= len(self.pages) - 1
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        user = interaction.user
-        guild = interaction.guild
-        authorized = isinstance(user, discord.Member) and _authorized_moderator(user, guild)
-        if user.id != self.requester_id or not authorized:
+        if interaction.user.id != self.requester_id:
             await interaction.response.send_message(
-                "Only the authorized moderator who opened this report can use these controls.",
+                "Only the person who requested this private report can use these controls.",
                 ephemeral=True,
             )
             return False
@@ -187,6 +197,13 @@ class ViolationsReportView(discord.ui.View):
 
     @discord.ui.button(label="Close", style=discord.ButtonStyle.danger)
     async def close(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        if self.delete_on_close:
+            await interaction.response.defer()
+            try:
+                await interaction.message.delete()
+            except discord.NotFound:
+                pass
+            return
         await interaction.response.edit_message(
             content="Moderation report closed.",
             embed=None,
@@ -195,11 +212,26 @@ class ViolationsReportView(discord.ui.View):
 
 
 class ClearMembersDMView(discord.ui.View):
-    def __init__(self, cog: "Moderation", requester_id: int, guild: discord.Guild) -> None:
+    def __init__(
+        self,
+        cog: "Moderation",
+        requester_id: int,
+        guild: discord.Guild,
+        *,
+        delete_on_finish: bool = False,
+    ) -> None:
         super().__init__(timeout=180)
         self.cog = cog
         self.requester_id = requester_id
         self.guild = guild
+        self.delete_on_finish = delete_on_finish
+
+    async def on_timeout(self) -> None:
+        if self.delete_on_finish and self.message is not None:
+            try:
+                await self.message.delete()
+            except discord.NotFound:
+                pass
 
     async def _authorized(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.requester_id:
@@ -297,17 +329,38 @@ class ClearMembersDMView(discord.ui.View):
         )
         if used_member_cache:
             summary += "\n- Note: Discord member enumeration was limited to the currently available server cache."
-        await interaction.edit_original_response(content=summary, view=None)
+        if self.delete_on_finish:
+            await interaction.delete_original_response()
+            result_message = await interaction.followup.send(
+                summary,
+                ephemeral=True,
+                wait=True,
+            )
+            await result_message.delete(delay=15)
+        else:
+            await interaction.edit_original_response(content=summary, view=None)
         await self.cog._post_moderation_log(
             f"🧹 /clearmembersdm by {interaction.user} ({interaction.user.id}) | "
             f"members_processed={processed}, dms_accessed={accessed}, bot_messages_found={found}, "
             f"deleted={deleted}, inaccessible={inaccessible}, deletion_failures={deletion_failures}, "
             f"special_excluded={special_excluded}, cache_limited={used_member_cache}"
         )
+        if self.delete_on_finish:
+            try:
+                await interaction.message.delete()
+            except discord.NotFound:
+                pass
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         if not await self._authorized(interaction):
+            return
+        if self.delete_on_finish:
+            await interaction.response.defer()
+            try:
+                await interaction.message.delete()
+            except discord.NotFound:
+                pass
             return
         await interaction.response.edit_message(
             content="DM cleanup cancelled; no messages were deleted.",
@@ -322,12 +375,22 @@ class ClearSpecialDMView(discord.ui.View):
         requester_id: int,
         special_user_id: int,
         messages: list[discord.Message],
+        *,
+        delete_on_finish: bool = False,
     ) -> None:
         super().__init__(timeout=120)
         self.cog = cog
         self.requester_id = requester_id
         self.special_user_id = special_user_id
         self.messages = messages
+        self.delete_on_finish = delete_on_finish
+
+    async def on_timeout(self) -> None:
+        if self.delete_on_finish and self.message is not None:
+            try:
+                await self.message.delete()
+            except discord.NotFound:
+                pass
 
     async def _authorized(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.requester_id:
@@ -370,12 +433,26 @@ class ClearSpecialDMView(discord.ui.View):
             f"Found {len(self.messages)} bot-authored message(s); successfully deleted {deleted}. "
             f"{unavailable} were already unavailable and {failed} deletion(s) failed."
         )
-        await interaction.edit_original_response(content=report, view=None)
+        if self.delete_on_finish:
+            await interaction.delete_original_response()
+            result_message = await interaction.followup.send(
+                report,
+                ephemeral=True,
+                wait=True,
+            )
+            await result_message.delete(delay=15)
+        else:
+            await interaction.edit_original_response(content=report, view=None)
         await self.cog._post_moderation_log(
             f"🧹 SPECIAL-user DM cleanup by {interaction.user} ({interaction.user.id}) "
             f"for user {self.special_user_id}: found={len(self.messages)}, "
             f"deleted={deleted}, unavailable={unavailable}, failed={failed}."
         )
+        if self.delete_on_finish:
+            try:
+                await interaction.message.delete()
+            except discord.NotFound:
+                pass
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def cancel(
@@ -384,6 +461,13 @@ class ClearSpecialDMView(discord.ui.View):
         button: discord.ui.Button,
     ) -> None:
         if not await self._authorized(interaction):
+            return
+        if self.delete_on_finish:
+            await interaction.response.defer()
+            try:
+                await interaction.message.delete()
+            except discord.NotFound:
+                pass
             return
         await interaction.response.edit_message(
             content="SPECIAL-user DM cleanup cancelled; no messages were deleted.",
@@ -979,12 +1063,14 @@ class Moderation(commands.Cog):
         description="View a member's complete private moderation record",
     )
     @app_commands.checks.check(_violations_permission_check)
-    @app_commands.default_permissions(moderate_members=True)
     @app_commands.guild_only()
     async def violations(self, i: discord.Interaction, member: discord.Member) -> None:
-        if not _authorized_moderator(i.user, i.guild):
+        if not (
+            is_special_user(i.user.id)
+            or _authorized_moderator(i.user, i.guild)
+        ):
             await i.response.send_message(
-                "Only authorized moderators and administrators can view moderation records.",
+                "Only the SPECIAL person, an authorized moderator, or an administrator can view moderation records.",
                 ephemeral=True,
             )
             return
@@ -998,7 +1084,15 @@ class Moderation(commands.Cog):
             return
         await i.response.defer(ephemeral=True, thinking=True)
         pages = self._build_violations_pages(i, member, store)
-        view = ViolationsReportView(i.user.id, pages) if len(pages) > 1 else None
+        view = (
+            ViolationsReportView(
+                i.user.id,
+                pages,
+                delete_on_close=getattr(i, "is_prefix_command", False),
+            )
+            if len(pages) > 1
+            else None
+        )
         await i.followup.send(embed=pages[0], view=view, ephemeral=True)
 
     @app_commands.command(
@@ -1103,7 +1197,12 @@ class Moderation(commands.Cog):
                 "Confirmation required."
             ),
             ephemeral=True,
-            view=ClearMembersDMView(self, i.user.id, i.guild),
+            view=ClearMembersDMView(
+                self,
+                i.user.id,
+                i.guild,
+                delete_on_finish=getattr(i, "is_prefix_command", False),
+            ),
         )
 
     @app_commands.command(
@@ -1174,6 +1273,7 @@ class Moderation(commands.Cog):
             i.user.id,
             special_user_id,
             bot_messages,
+            delete_on_finish=getattr(i, "is_prefix_command", False),
         )
         await i.edit_original_response(
             content=(

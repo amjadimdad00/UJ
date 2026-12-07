@@ -142,7 +142,9 @@ It stores a compact summary and a bounded buffer of user messages and UJ replies
 
 ## ⚡ Commands
 
-All commands are Discord slash commands.
+Commands are available as Discord slash commands and as message commands with a `?` prefix (for example, `/ping` and `?ping`). Prefix commands use the same handlers and permission checks. Routine replies that are ephemeral for slash commands appear in the invoking channel and are deleted after 15 seconds; `?purge` results are deleted after 8 seconds. Sensitive moderation reports and DM-cleanup confirmations remain private in DMs; cleanup prompts are deleted on completion or cancellation, cleanup results disappear after 15 seconds, and violation reports disappear on Close or after five minutes.
+
+For prefix commands, quote a reason when it contains special punctuation. `?ban` also accepts `--delete-days 0-7` after the reason, for example `?ban @member "Repeated spam" --delete-days 2`. The timeout, purge, slowmode, and ban ranges match their slash-command limits.
 
 Moderation commands require appropriate Discord permissions, and actions are subject to bot permissions and role hierarchy.
 
@@ -196,7 +198,7 @@ A look at the technologies and architecture behind UJ.
 
 | Layer               | Implementation                                                                      |
 | :------------------ | :---------------------------------------------------------------------------------- |
-| Discord client      | `discord.py` cogs, slash commands, message and edit listeners                       |
+| Discord client      | `discord.py` cogs, slash and prefix commands, message and edit listeners            |
 | AI responses        | `google-genai` structured output using Gemini                                       |
 | Local filtering     | Unicode normalization and configurable phrase matching                              |
 | Conversation memory | Bounded JSON-backed per-user rolling summaries                                      |

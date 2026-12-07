@@ -17,6 +17,7 @@ from discord.ext import commands
 from pydantic import BaseModel
 
 from services.ai_responses import build_personality_prompt
+from services.prefix_commands import is_question_prefix_command
 from services.text_filter import find_blocked_phrase
 from configs.personality import (
     BLOCKED_PHRASES,
@@ -2809,7 +2810,9 @@ class Chatbot(commands.Cog):
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or not message.guild or not message.content:
             return
-        if message.content.startswith(MODERATION["ignore_command_prefix"]):
+        if message.content.startswith(MODERATION["ignore_command_prefix"]) or is_question_prefix_command(
+            message.content
+        ):
             return
         bot_user = self.bot.user
         reply_to_bot = (
@@ -2963,7 +2966,9 @@ class Chatbot(commands.Cog):
     async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
         if before.content == after.content or after.author.bot or not after.guild:
             return
-        if after.content.startswith(MODERATION["ignore_command_prefix"]):
+        if after.content.startswith(MODERATION["ignore_command_prefix"]) or is_question_prefix_command(
+            after.content
+        ):
             return
         staff = after.channel.permissions_for(after.author).moderate_members
         special = is_special_user(after.author.id)

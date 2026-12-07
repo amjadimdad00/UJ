@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from configs.personality import MEMORY_SETTINGS, MODERATION_SETTINGS
 from services.ai_responses import AIResponseService
 from services.memory import MemoryStore
+from services.prefix_commands import register_prefix_commands
 from services.progressive_moderation import ProgressiveModerationStore
 
 load_dotenv()
@@ -36,7 +37,7 @@ class Bot(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True  # must also be enabled in the Developer Portal
         intents.members = True  # enable Server Members Intent in the Portal
-        super().__init__(command_prefix="!", intents=intents)
+        super().__init__(command_prefix=("!", "?"), intents=intents)
         self.ai_responses = AIResponseService()
         self.memory = MemoryStore(
             Path(__file__).parent / "data" / "memory.json", **MEMORY_SETTINGS
@@ -67,6 +68,8 @@ class Bot(commands.Bot):
             if not file.name.startswith("_"):
                 await self.load_extension(f"cogs.{file.stem}")
                 log.info("Loaded cog: %s", file.stem)
+
+        register_prefix_commands(self)
 
         # Syncing to one server updates slash commands instantly
         guild_id = _configured_guild_id(GUILD_ID)
