@@ -61,6 +61,7 @@ class PrefixCommandTests(unittest.IsolatedAsyncioTestCase):
             "slowmode": "2",
             "lock": "",
             "unlock": "",
+            "nuke": "",
             "clearmembersdm": "",
             "clearspecialdm": "",
         }
@@ -248,6 +249,28 @@ class PrefixCommandTests(unittest.IsolatedAsyncioTestCase):
         ctx.reply.assert_awaited_once_with(
             "I couldn't send you a private response. Please enable DMs from this server."
         )
+        channel.send.assert_not_awaited()
+
+    async def test_nuke_confirmation_is_private_and_does_not_expire_early(self):
+        author = SimpleNamespace(id=123, send=AsyncMock())
+        channel = SimpleNamespace(send=AsyncMock(), permissions_for=lambda _: discord.Permissions.none())
+        ctx = SimpleNamespace(
+            author=author,
+            guild=None,
+            channel=channel,
+            bot=SimpleNamespace(),
+            command=SimpleNamespace(name="nuke"),
+        )
+        interaction = _PrefixInteraction(ctx)
+
+        await interaction.response.send_message(
+            "confirm",
+            ephemeral=True,
+            view=object(),
+        )
+
+        author.send.assert_awaited_once()
+        self.assertNotIn("delete_after", author.send.await_args.kwargs)
         channel.send.assert_not_awaited()
 
 

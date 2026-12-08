@@ -26,6 +26,7 @@ PREFIX_TO_SLASH_COMMAND = {
     "slowmode": "slowmode",
     "lock": "lock",
     "unlock": "unlock",
+    "nuke": "nuke",
     "clearmembersdm": "clearmembersdm",
     "clearspecialdm": "clearspecialdm",
 }
@@ -36,6 +37,7 @@ _PRIVATE_PREFIX_COMMANDS = {
     "requestfurtherreview",
     "clearmembersdm",
     "clearspecialdm",
+    "nuke",
 }
 
 
@@ -58,6 +60,7 @@ _REQUIRED_PERMISSIONS = {
     "purge": "manage_messages",
     "clearviolations": "moderate_members",
     "slowmode": "manage_channels",
+    "nuke": "manage_channels",
     "lock": "manage_roles",
     "unlock": "manage_roles",
 }
@@ -97,6 +100,7 @@ class _PrefixInteraction:
     def __init__(self, ctx: commands.Context) -> None:
         self._ctx = ctx
         self.is_prefix_command = True
+        self.command = getattr(ctx, "command", None)
         self._ephemeral = False
         self.user = ctx.author
         self.guild = ctx.guild
@@ -179,7 +183,10 @@ async def _parse_arguments(
             raise PrefixArgumentError("A user is required.")
         return await _user(ctx, values[index])
 
-    if name in {"ping", "about", "forgetme", "clearmembersdm", "clearspecialdm", "lock", "unlock"}:
+    if name in {
+        "ping", "about", "forgetme", "clearmembersdm", "clearspecialdm",
+        "lock", "unlock", "nuke",
+    }:
         if values:
             raise PrefixArgumentError(f"?{name} does not accept arguments.")
         return []

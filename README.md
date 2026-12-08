@@ -142,11 +142,13 @@ It stores a compact summary and a bounded buffer of user messages and UJ replies
 
 ## ⚡ Commands
 
-Commands are available as Discord slash commands and as message commands with a `?` prefix (for example, `/ping` and `?ping`). Prefix commands use the same handlers and permission checks. Routine replies that are ephemeral for slash commands appear in the invoking channel and are deleted after 15 seconds; `?purge` results are deleted after 8 seconds. Sensitive moderation reports and DM-cleanup confirmations remain private in DMs; cleanup prompts are deleted on completion or cancellation, cleanup results disappear after 15 seconds, and violation reports disappear on Close or after five minutes.
+Commands are available as Discord slash commands and as message commands with a `?` prefix (for example, `/ping` and `?ping`). Prefix commands use the same handlers and permission checks. Routine replies that are ephemeral for slash commands appear in the invoking channel and are deleted after 15 seconds; `?purge` results are deleted after 8 seconds. Sensitive moderation reports, DM-cleanup confirmations, and `?nuke` confirmations are private in DMs; cleanup prompts are deleted on completion or cancellation, cleanup results disappear after 15 seconds, and violation reports disappear on Close or after five minutes.
 
 For prefix commands, quote a reason when it contains special punctuation. `?ban` also accepts `--delete-days 0-7` after the reason, for example `?ban @member "Repeated spam" --delete-days 2`. The timeout, purge, slowmode, and ban ranges match their slash-command limits.
 
 Moderation commands require appropriate Discord permissions, and actions are subject to bot permissions and role hierarchy.
+
+`/nuke` and `?nuke` require **Manage Channels** and ask for confirmation before replacing an ordinary text channel. They preserve its category, topic, slowmode, NSFW setting, thread defaults, permissions, and approximate position. Previous messages are not transferred. UJ also needs **View Channel**, **Send Messages**, and **Embed Links** in the channel to complete and announce the replacement. Attempts and outcomes are recorded through the configured `LOG_CHANNEL_ID`.
 
 <details open>
 <summary><strong>💬 Chat & Account</strong></summary>
@@ -185,6 +187,7 @@ Moderation commands require appropriate Discord permissions, and actions are sub
 | `/purge`            | Delete 1–1,000 recent messages from the current channel.                                                                         |
 | `/slowmode`         | Set the current channel's slowmode delay.                                                                                        |
 | `/lock` · `/unlock` | Lock or unlock the current channel.                                                                                              |
+| `/nuke` · `?nuke` | With confirmation, replace the current ordinary text channel while retaining its settings; message history is not transferred. |
 | `/clearmembersdm`   | With confirmation, delete only UJ-authored messages in accessible regular-member DMs. Bot owner or server administrator only.    |
 | `/clearspecialdm`   | With confirmation, delete only UJ-authored messages in the configured special user's DM. Bot owner or server administrator only. |
 

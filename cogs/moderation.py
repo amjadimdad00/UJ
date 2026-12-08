@@ -148,6 +148,139 @@ def _violations_permission_check(interaction: discord.Interaction) -> bool:
     )
 
 
+def _nuke_command_type(interaction: discord.Interaction) -> str:
+    return "?nuke" if getattr(interaction, "is_prefix_command", False) else "/nuke"
+
+
+def _is_supported_nuke_channel(channel) -> bool:
+    return (
+        isinstance(channel, discord.TextChannel)
+        and channel.type == discord.ChannelType.text
+    )
+
+
+def _nuke_permission_error(channel, moderator, bot_member) -> str | None:
+    moderator_permissions = channel.permissions_for(moderator)
+    if not moderator_permissions.manage_channels:
+        return "You need the **Manage Channels** permission in this channel."
+    if bot_member is None:
+        return "I couldn't verify my server member and permissions."
+    bot_permissions = channel.permissions_for(bot_member)
+    missing = [
+        permission
+        for permission in ("manage_channels", "view_channel", "send_messages", "embed_links")
+        if not getattr(bot_permissions, permission, False)
+    ]
+    if missing:
+        names = ", ".join(permission.replace("_", " ").title() for permission in missing)
+        return f"I need these channel permissions to replace and announce the channel: **{names}**."
+    return None
+
+
+class NukeConfirmationView(discord.ui.View):
+    def __init__(
+        self,
+        cog: "Moderation",
+        requester_id: int,
+        guild: discord.Guild,
+        channel: discord.TextChannel,
+        command_type: str,
+    ) -> None:
+        super().__init__(timeout=60)
+        self.cog = cog
+        self.requester_id = requester_id
+        self.guild = guild
+        self.channel = channel
+        self.command_type = command_type
+        self._finished = False
+        self._running = False
+        self.message: discord.Message | None = None
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.requester_id:
+            await interaction.response.send_message(
+                "Only the moderator who requested this channel replacement can use these buttons.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    async def on_timeout(self) -> None:
+        if self._finished or self._running:
+            return
+        self._finished = True
+        await self.cog._log_nuke(
+            "cancelled",
+            self.command_type,
+            self.requester_id,
+            self.guild,
+            self.channel,
+            details="Confirmation expired; no channel was changed.",
+        )
+        if self.message is not None:
+            try:
+                await self.message.edit(
+                    embed=discord.Embed(
+                        title="Nuke cancelled",
+                        description="Confirmation expired. The channel was not changed.",
+                        color=discord.Color.light_grey(),
+                    ),
+                    view=None,
+                )
+            except discord.HTTPException:
+                log.exception("Could not update expired nuke confirmation for channel %s", self.channel.id)
+
+    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
+    async def confirm(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+        if self._finished or self._running:
+            await interaction.response.send_message(
+                "This nuke confirmation has already been handled.",
+                ephemeral=True,
+            )
+            return
+        self._running = True
+        await interaction.response.defer()
+        embed = await self.cog._execute_nuke(self)
+        self._finished = True
+        self.stop()
+        await interaction.edit_original_response(embed=embed, view=None)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+        if self._finished or self._running:
+            await interaction.response.send_message(
+                "This nuke confirmation has already been handled.",
+                ephemeral=True,
+            )
+            return
+        self._finished = True
+        self.stop()
+        await self.cog._log_nuke(
+            "cancelled",
+            self.command_type,
+            self.requester_id,
+            self.guild,
+            self.channel,
+            details="The moderator cancelled; no channel was changed.",
+        )
+        await interaction.response.edit_message(
+            embed=discord.Embed(
+                title="Nuke cancelled",
+                description="The channel was not changed.",
+                color=discord.Color.light_grey(),
+            ),
+            view=None,
+        )
+
+
 class ViolationsReportView(discord.ui.View):
     def __init__(
         self,
@@ -520,6 +653,299 @@ class Moderation(commands.Cog):
             await channel.send(text, allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException:
             log.exception("Could not post moderation audit to channel %s", channel_id)
+
+    async def _log_nuke(
+        self,
+        status: str,
+        command_type: str,
+        moderator_id: int,
+        guild: discord.Guild,
+        original: discord.TextChannel,
+        *,
+        replacement: discord.TextChannel | None = None,
+        details: str,
+    ) -> None:
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        moderator = guild.get_member(moderator_id)
+        moderator_label = f"{moderator} ({moderator_id})" if moderator else str(moderator_id)
+        replacement_info = (
+            f"{replacement.name} ({replacement.id})" if replacement else "Not created"
+        )
+        await self._post_moderation_log(
+            f"💥 Nuke {status.upper()} | command={command_type} | moderator={moderator_label} | "
+            f"original={original.name} ({original.id}) | replacement={replacement_info} | "
+            f"server={guild.id} | timestamp={timestamp} | details={details}"
+        )
+
+    async def _remove_unneeded_replacement(
+        self,
+        replacement: discord.TextChannel,
+    ) -> bool:
+        try:
+            await replacement.delete(reason="Rolling back an incomplete channel nuke")
+        except discord.HTTPException:
+            log.exception("Could not remove incomplete replacement channel %s", replacement.id)
+            return False
+        return True
+
+    async def _execute_nuke(self, view: NukeConfirmationView) -> discord.Embed:
+        guild = view.guild
+        original = view.channel
+        replacement = None
+
+        moderator = guild.get_member(view.requester_id)
+        if moderator is None:
+            try:
+                moderator = await guild.fetch_member(view.requester_id)
+            except discord.HTTPException:
+                log.exception("Could not revalidate nuke moderator %s", view.requester_id)
+                await self._log_nuke(
+                    "failed", view.command_type, view.requester_id, guild, original,
+                    details="Could not revalidate the moderator at confirmation time.",
+                )
+                return discord.Embed(
+                    title="Nuke not completed",
+                    description="I couldn't revalidate your server membership. The channel was not changed.",
+                    color=discord.Color.red(),
+                )
+
+        if not _is_supported_nuke_channel(original):
+            await self._log_nuke(
+                "failed", view.command_type, view.requester_id, guild, original,
+                details="The source is no longer an ordinary text channel.",
+            )
+            return discord.Embed(
+                title="Nuke not completed",
+                description="This is no longer a supported text channel. Nothing was changed.",
+                color=discord.Color.red(),
+            )
+
+        permission_error = _nuke_permission_error(original, moderator, guild.me)
+        if permission_error:
+            await self._log_nuke(
+                "failed", view.command_type, view.requester_id, guild, original,
+                details=f"Permission revalidation failed: {permission_error}",
+            )
+            return discord.Embed(
+                title="Nuke not completed",
+                description=f"{permission_error}\nThe channel was not changed.",
+                color=discord.Color.red(),
+            )
+
+        position = original.position
+        overwrites = original.overwrites
+        channel_settings = {
+            "category_id": original.category_id,
+            "topic": original.topic,
+            "slowmode_delay": original.slowmode_delay,
+            "nsfw": original.nsfw,
+            "overwrites": overwrites,
+            "default_auto_archive_duration": original.default_auto_archive_duration,
+            "default_thread_slowmode_delay": original.default_thread_slowmode_delay,
+        }
+
+        try:
+            replacement = await guild.create_text_channel(
+                name=original.name,
+                category=original.category,
+                topic=channel_settings["topic"],
+                slowmode_delay=channel_settings["slowmode_delay"],
+                nsfw=channel_settings["nsfw"],
+                overwrites=channel_settings["overwrites"],
+                position=position,
+                default_auto_archive_duration=channel_settings[
+                    "default_auto_archive_duration"
+                ],
+                default_thread_slowmode_delay=channel_settings[
+                    "default_thread_slowmode_delay"
+                ],
+                reason=f"Channel nuke requested by {moderator} ({moderator.id})",
+            )
+            await replacement.edit(
+                position=position,
+                reason="Preserving the channel position during a nuke",
+            )
+        except discord.HTTPException:
+            log.exception("Could not create/configure replacement for channel %s", original.id)
+            rolled_back = (
+                await self._remove_unneeded_replacement(replacement)
+                if replacement is not None
+                else True
+            )
+            details = (
+                "Replacement creation or initial configuration failed; "
+                + ("the incomplete replacement was removed." if rolled_back else
+                   f"the incomplete replacement {replacement.name} ({replacement.id}) remains.")
+            )
+            await self._log_nuke(
+                "failed", view.command_type, view.requester_id, guild, original,
+                replacement=replacement, details=details,
+            )
+            return discord.Embed(
+                title="Nuke not completed",
+                description=(
+                    "I couldn't create or configure the replacement. The original channel "
+                    + ("is unchanged." if rolled_back else
+                       f"is unchanged, but the empty replacement {replacement.mention} remains.")
+                ),
+                color=discord.Color.red(),
+            )
+
+        actual_settings = {
+            "category_id": replacement.category_id,
+            "topic": replacement.topic,
+            "slowmode_delay": replacement.slowmode_delay,
+            "nsfw": replacement.nsfw,
+            "overwrites": replacement.overwrites,
+            "default_auto_archive_duration": replacement.default_auto_archive_duration,
+            "default_thread_slowmode_delay": replacement.default_thread_slowmode_delay,
+        }
+        permission_error = _nuke_permission_error(replacement, moderator, guild.me)
+        if (
+            actual_settings != channel_settings
+            or permission_error is not None
+        ):
+            rolled_back = await self._remove_unneeded_replacement(replacement)
+            details = (
+                "Replacement settings/permission verification failed"
+                + (f" ({permission_error})" if permission_error else "")
+                + "; "
+                + ("the incomplete replacement was removed." if rolled_back else
+                   f"the incomplete replacement {replacement.name} ({replacement.id}) remains.")
+            )
+            await self._log_nuke(
+                "failed", view.command_type, view.requester_id, guild, original,
+                replacement=replacement, details=details,
+            )
+            description = (
+                "The replacement didn't retain all original settings, so I kept the original channel. "
+                + (
+                    "The incomplete replacement was removed."
+                    if rolled_back
+                    else f"The empty replacement {replacement.mention} remains and needs manual cleanup."
+                )
+            )
+            return discord.Embed(
+                title="Nuke not completed",
+                description=description,
+                color=discord.Color.red(),
+            )
+
+        source_delete_confirmed = False
+        try:
+            await original.delete(reason=f"Replaced by channel nuke from {moderator} ({moderator.id})")
+            source_delete_confirmed = True
+        except discord.HTTPException:
+            log.exception("Could not delete original channel %s after replacement creation", original.id)
+            fetch_channel = getattr(self.bot, "fetch_channel", None)
+            original_is_present = None
+            if callable(fetch_channel):
+                try:
+                    await fetch_channel(original.id)
+                except discord.NotFound:
+                    source_delete_confirmed = True
+                except discord.HTTPException:
+                    log.exception(
+                        "Could not verify whether original channel %s still exists",
+                        original.id,
+                    )
+                else:
+                    original_is_present = True
+            if not source_delete_confirmed:
+                if original_is_present is True:
+                    rolled_back = await self._remove_unneeded_replacement(replacement)
+                else:
+                    rolled_back = False
+                if original_is_present is True:
+                    details = (
+                        "The source still exists; "
+                        + (
+                            "the replacement was removed."
+                            if rolled_back
+                            else "rollback failed and the replacement remains."
+                        )
+                    )
+                else:
+                    details = (
+                        "Source deletion could not be verified; the replacement was retained "
+                        "to avoid removing the only remaining channel."
+                    )
+                await self._log_nuke(
+                    "failed", view.command_type, view.requester_id, guild, original,
+                    replacement=replacement, details=details,
+                )
+                if original_is_present is True:
+                    description = (
+                        "The original channel still exists. "
+                        + (
+                            "I removed the replacement."
+                            if rolled_back
+                            else f"I couldn't remove the replacement {replacement.mention}; both channels remain."
+                        )
+                    )
+                else:
+                    description = (
+                        "I couldn't confirm whether the original channel was deleted. "
+                        f"I left {replacement.mention} in place to avoid removing the only remaining channel. "
+                        "The original may also still exist; please check the channel list."
+                    )
+                return discord.Embed(
+                    title=(
+                        "Nuke not completed"
+                        if original_is_present is True
+                        else "Nuke status uncertain"
+                    ),
+                    description=description,
+                    color=discord.Color.orange(),
+                )
+
+        position_warning = ""
+        try:
+            await replacement.edit(
+                position=position,
+                reason="Restoring the original channel position after a nuke",
+            )
+        except discord.HTTPException:
+            position_warning = " I couldn't restore its exact position, so it may appear elsewhere in the category."
+            log.exception("Could not restore channel position for replacement %s", replacement.id)
+
+        announcement_sent = True
+        try:
+            await replacement.send(
+                embed=discord.Embed(
+                    title="Channel refreshed",
+                    description=(
+                        f"This channel replaced **#{original.name}**. Its settings and permission "
+                        "overwrites were preserved, but its previous message history was not transferred."
+                    ),
+                    color=discord.Color.blurple(),
+                )
+            )
+        except discord.HTTPException:
+            announcement_sent = False
+            log.exception("Could not post nuke completion message in channel %s", replacement.id)
+
+        details = (
+            f"Original deleted; replacement settings verified; "
+            f"completion announcement={'sent' if announcement_sent else 'failed'}; "
+            f"position={'restored' if not position_warning else 'not restored'}."
+        )
+        await self._log_nuke(
+            "succeeded", view.command_type, view.requester_id, guild, original,
+            replacement=replacement, details=details,
+        )
+        description = (
+            f"{replacement.mention} is ready. The original channel was deleted and its settings "
+            "were preserved; message history was not transferred."
+        )
+        if not announcement_sent:
+            description += " I couldn't post the in-channel announcement."
+        description += position_warning
+        return discord.Embed(
+            title="Channel replaced",
+            description=description,
+            color=discord.Color.green(),
+        )
 
     async def _cleanup_authorized(self, i: discord.Interaction) -> bool:
         if getattr(getattr(i.user, "guild_permissions", None), "administrator", False):
@@ -1283,6 +1709,78 @@ class Moderation(commands.Cog):
             view=view,
         )
 
+    @app_commands.command(description="Replace this text channel, preserving its settings")
+    @perms(manage_channels=True)
+    async def nuke(self, i: discord.Interaction) -> None:
+        guild = i.guild
+        channel = i.channel
+        command_type = _nuke_command_type(i)
+        if guild is None or channel is None:
+            await i.response.send_message(
+                "This command can only be used in a server text channel.",
+                ephemeral=True,
+            )
+            return
+        if not _is_supported_nuke_channel(channel):
+            await self._log_nuke(
+                "failed",
+                command_type,
+                i.user.id,
+                guild,
+                channel,
+                details=f"Unsupported channel type: {type(channel).__name__}.",
+            )
+            await i.response.send_message(
+                "Nuke only supports ordinary server text channels. Threads, announcement channels, "
+                "voice channels, and other channel types are not supported.",
+                ephemeral=True,
+            )
+            return
+        permission_error = _nuke_permission_error(channel, i.user, guild.me)
+        if permission_error:
+            await self._log_nuke(
+                "failed",
+                command_type,
+                i.user.id,
+                guild,
+                channel,
+                details=f"Preflight permission check failed: {permission_error}",
+            )
+            await i.response.send_message(
+                f"{permission_error}\nThe channel was not changed.",
+                ephemeral=True,
+            )
+            return
+
+        embed = discord.Embed(
+            title="Confirm channel nuke",
+            description=(
+                f"This will replace {channel.mention} with a fresh text channel using its current "
+                "settings and permission overwrites.\n\n"
+                "**Existing message history will not be transferred.** The original channel will "
+                "be deleted only after the replacement is created and verified.\n\n"
+                "Confirm within 60 seconds to continue."
+            ),
+            color=discord.Color.orange(),
+        )
+        embed.set_footer(text="Only you can confirm or cancel this request.")
+        view = NukeConfirmationView(
+            self,
+            i.user.id,
+            guild,
+            channel,
+            command_type,
+        )
+        sent_message = await i.response.send_message(
+            embed=embed,
+            view=view,
+            ephemeral=True,
+        )
+        if getattr(i, "is_prefix_command", False):
+            view.message = sent_message
+        else:
+            view.message = await i.original_response()
+
     @app_commands.command(description="Set slowmode (0 = off)")
     @perms(manage_channels=True)
     async def slowmode(self, i: discord.Interaction, seconds: app_commands.Range[int, 0, 21600]):
@@ -1319,6 +1817,25 @@ class Moderation(commands.Cog):
         await self.set_lock(i, False)
 
     async def cog_app_command_error(self, i: discord.Interaction, error: app_commands.AppCommandError):
+        command = getattr(i, "command", None)
+        if (
+            getattr(command, "name", None) == "nuke"
+            and i.guild is not None
+            and i.channel is not None
+        ):
+            missing = getattr(error, "missing_permissions", ())
+            details = (
+                f"Command authorization failed: {type(error).__name__}"
+                + (f" ({', '.join(missing)})." if missing else ".")
+            )
+            await self._log_nuke(
+                "failed",
+                _nuke_command_type(i),
+                i.user.id,
+                i.guild,
+                i.channel,
+                details=details,
+            )
         if isinstance(error, app_commands.MissingPermissions):
             situation = "A moderator command was denied because the user lacks the required permission. "
             fallback = "You don't have permission to use this command."
