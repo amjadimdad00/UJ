@@ -64,6 +64,13 @@ class PrefixCommandTests(unittest.IsolatedAsyncioTestCase):
             "nuke": "",
             "clearmembersdm": "",
             "clearspecialdm": "",
+            "avatar": "",
+            "birthday": "12 3",
+            "birthdayview": "",
+            "birthdayremove": "",
+            "birthdayset": "member 12 3 2000",
+            "birthdaytest": "",
+            "birthdaydisable": "",
         }
         self.assertEqual(set(test_arguments), set(PREFIX_TO_SLASH_COMMAND))
 
@@ -135,6 +142,35 @@ class PrefixCommandTests(unittest.IsolatedAsyncioTestCase):
                     "user reason --delete-days 0 --delete-days 1",
                 )
         self.assertEqual(args, [user, "reason", 0])
+
+    async def test_birthday_prefix_arguments_match_slash_command_signatures(self):
+        member = object()
+        with patch("services.prefix_commands._member", new=AsyncMock(return_value=member)):
+            self.assertEqual(
+                await _parse_arguments(SimpleNamespace(), "birthday", "12 3"),
+                [12, 3, None],
+            )
+            self.assertEqual(
+                await _parse_arguments(SimpleNamespace(), "birthday", "12 3 2000"),
+                [12, 3, 2000],
+            )
+            self.assertEqual(
+                await _parse_arguments(SimpleNamespace(), "birthdayset", "member 12 3"),
+                [member, 12, 3, None],
+            )
+            self.assertEqual(
+                await _parse_arguments(SimpleNamespace(), "birthdayset", "member 12 3 2000"),
+                [member, 12, 3, 2000],
+            )
+
+        for name, arguments in (
+            ("birthday", "12"),
+            ("birthdayview", "extra"),
+            ("birthdayset", "member 12"),
+        ):
+            with self.subTest(command=name, arguments=arguments):
+                with self.assertRaises(PrefixArgumentError):
+                    await _parse_arguments(SimpleNamespace(), name, arguments)
 
     async def test_member_duration_ranges_match_slash_constraints(self):
         self.assertEqual(_integer("40320", "minutes", 1, 40320), 40320)

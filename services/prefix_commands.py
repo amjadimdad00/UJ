@@ -1,5 +1,6 @@
 import logging
 import shlex
+from datetime import datetime
 
 import discord
 from discord import app_commands
@@ -29,6 +30,13 @@ PREFIX_TO_SLASH_COMMAND = {
     "nuke": "nuke",
     "clearmembersdm": "clearmembersdm",
     "clearspecialdm": "clearspecialdm",
+    "avatar": "avatar",
+    "birthday": "birthday",
+    "birthdayview": "birthdayview",
+    "birthdayremove": "birthdayremove",
+    "birthdayset": "birthdayset",
+    "birthdaytest": "birthdaytest",
+    "birthdaydisable": "birthdaydisable",
 }
 
 _PRIVATE_PREFIX_COMMANDS = {
@@ -38,6 +46,12 @@ _PRIVATE_PREFIX_COMMANDS = {
     "clearmembersdm",
     "clearspecialdm",
     "nuke",
+    "birthday",
+    "birthdayview",
+    "birthdayremove",
+    "birthdayset",
+    "birthdaytest",
+    "birthdaydisable",
 }
 
 
@@ -185,11 +199,32 @@ async def _parse_arguments(
 
     if name in {
         "ping", "about", "forgetme", "clearmembersdm", "clearspecialdm",
-        "lock", "unlock", "nuke",
+        "lock", "unlock", "nuke", "avatar",
     }:
         if values:
             raise PrefixArgumentError(f"?{name} does not accept arguments.")
         return []
+    if name == "birthday":
+        if not values:
+            return []
+        if len(values) not in (2, 3):
+            raise PrefixArgumentError("?birthday requires a day and month, plus an optional year.")
+        day = _integer(values[0], "day", 1, 31)
+        month = _integer(values[1], "month", 1, 12)
+        year = _integer(values[2], "year", 1900, datetime.now().year) if len(values) == 3 else None
+        return [day, month, year]
+    if name in {"birthdayview", "birthdayremove", "birthdaytest", "birthdaydisable"}:
+        if values:
+            raise PrefixArgumentError(f"?{name} does not accept arguments.")
+        return []
+    if name == "birthdayset":
+        if len(values) not in (3, 4):
+            raise PrefixArgumentError("?birthdayset requires a member, day, and month, plus an optional year.")
+        member = await member_at()
+        day = _integer(values[1], "day", 1, 31)
+        month = _integer(values[2], "month", 1, 12)
+        year = _integer(values[3], "year", 1900, datetime.now().year) if len(values) == 4 else None
+        return [member, day, month, year]
     if name in {"kick", "mute", "warn"}:
         target = await member_at()
         reason = " ".join(values[1:])

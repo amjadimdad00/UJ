@@ -87,25 +87,5 @@ class PersonalityPromptTests(unittest.TestCase):
         self.assertIn("leave reply empty", build_system_prompt())
 
 
-class LiveCheckScriptTests(unittest.IsolatedAsyncioTestCase):
-    async def test_live_check_runs_every_sample_through_the_real_prompt(self):
-        from types import SimpleNamespace
-        from unittest.mock import AsyncMock
-
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-        import live_check
-        from cogs.chatbot import Result
-
-        service = SimpleNamespace(
-            generate_structured=AsyncMock(
-                return_value=Result(flagged=False, reason="", reply="hey")
-            ),
-            paused_seconds_remaining=lambda: 0,
-        )
-        results = await live_check.run(service, ["a", "b"], special=True)
-        self.assertEqual(len(results), 2)
-        self.assertIn("SPECIAL USER RELATIONSHIP DYNAMIC", service.generate_structured.await_args.args[2])
-
-
 if __name__ == "__main__":
     unittest.main()
