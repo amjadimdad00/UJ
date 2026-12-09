@@ -1,3 +1,5 @@
+# UJ
+
 <div align="center">
 
 <img src="https://cdn.discordapp.com/banners/1578308541524221982/6088487111a8bf98f84393b0edb76d1b?size=1024" alt="UJ Banner" width="100%">
@@ -11,18 +13,13 @@
 ### A little corner for conversation, context, and community care.
 
 <p>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-E7A4BC?style=flat-square&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/discord.py-2.7.1%2B-9B8BCB?style=flat-square&logo=discord&logoColor=white" alt="discord.py">
-  <img src="https://img.shields.io/badge/AI-Google%20Gemini-B69AD8?style=flat-square" alt="Google Gemini">
-  <img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-77717F?style=flat-square" alt="License">
+<img src="https://img.shields.io/badge/Python-3.11%2B-E7A4BC?style=flat-square&logo=python&logoColor=white" alt="Python">
+<img src="https://img.shields.io/badge/discord.py-2.7.1%2B-9B8BCB?style=flat-square&logo=discord&logoColor=white" alt="discord.py">
+<img src="https://img.shields.io/badge/AI-Google%20Gemini-B69AD8?style=flat-square" alt="Google Gemini">
+<img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-77717F?style=flat-square" alt="License">
 </p>
 
-**[Features](#-features)** ·
-**[Commands](#-commands)** ·
-**[Getting Started](#-getting-started)** ·
-**[Moderation](#%EF%B8%8F-moderation)** ·
-**[Privacy](#-memory--privacy)** ·
-**[Creator](#-made-by-amjad-imdad)**
+**[Features](#-features)** · **[Commands](#-commands)** · **[Getting Started](#-getting-started)** · **[Moderation](#-moderation)** · **[Privacy](#-memory--privacy)** · **[Creator](#-made-by-amjad-imdad)**
 
 <sub>Thoughtfully built, continuously evolving. ♡</sub>
 
@@ -32,117 +29,162 @@
 
 ## ✨ Features
 
-UJ brings a conversational personality, Gemini-powered replies, per-user memory, birthdays, and moderation together in one Discord bot.
+UJ brings a conversational personality, Gemini-powered replies, per-user memory, birthday announcements, and moderation tools together in one Discord bot.
 
 <table>
-  <tr>
-    <td align="center" width="50%">
-      <h3>💬 Conversation</h3>
-      Personality-aware replies generated with Google Gemini.
-    </td>
-    <td align="center" width="50%">
-      <h3>🧠 Context</h3>
-      Bounded per-user memory with a <code>/forgetme</code> control.
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <h3>🎂 Birthdays</h3>
-      Members save their birthday, with automatic announcements.
-    </td>
-    <td align="center" width="50%">
-      <h3>🛡️ Community</h3>
-      Phrase checks, AI moderation, progressive actions, and human review.
-    </td>
-  </tr>
-</table>
+<tr>
+<td align="center" width="50%">
 
-UJ responds in its configured chat channel, when mentioned, and when someone replies to one of its messages. Replies are in English; Roman Urdu and Hinglish are accepted as input.
+### 💬 Conversation
 
-## ⚡ Commands
+Personality-aware replies generated with Google Gemini.
 
-### 💬 Chat & Account
+</td>
+<td align="center" width="50%">
 
-| Command     | Description                           |
-| :---------- | :------------------------------------ |
-| `/ping`     | Check that UJ is online.              |
-| `/about`    | Get a short introduction to UJ.       |
-| `/forgetme` | Clear your saved conversation memory. |
+### 🧠 Context
+
+Bounded per-user conversation memory with a `/forgetme` control.
+
+</td>
+</tr>
+<tr>
+<td align="center" width="50%">
 
 ### 🎂 Birthdays
 
-| Command            | Who    | Description                                                    |
-| :----------------- | :----- | :------------------------------------------------------------- |
-| `/birthday`        | Member | Save or update your birthday. Without a date, view it.         |
-| `/birthdayview`    | Member | View your saved birthday privately.                            |
-| `/birthdayremove`  | Member | Remove your birthday, with confirmation.                       |
-| `/birthdayset`     | Staff  | Set or update another member's birthday.                       |
-| `/birthdaytest`    | Staff  | Post a test announcement in the current channel. Not recorded. |
-| `/birthdaydisable` | Staff  | Toggle automatic announcements on or off.                      |
+Members can save their birthdays and receive automatic announcements.
 
-<sub><strong>Staff</strong> means the server owner, or a member with Administrator, Moderate Members, or Manage Server. Birthday commands are slash commands. The birth year is optional.</sub>
+</td>
+<td align="center" width="50%">
 
-<details>
-<summary><strong>🛡️ Member Moderation</strong></summary>
+### 🛡️ Community
 
-| Command                 | Description                                                                 |
-| :---------------------- | :-------------------------------------------------------------------------- |
-| `/kick`                 | Kick a member.                                                              |
-| `/ban`                  | Ban a user, with an optional message-deletion period.                       |
-| `/unban`                | Unban a user by Discord ID.                                                 |
-| `/timeout`              | Apply a timeout of up to 28 days.                                           |
-| `/cleartimeout`         | Remove a member's timeout.                                                  |
-| `/mute` · `/unmute`     | Mute or unmute a member in voice chat.                                      |
-| `/warn`                 | Issue and record a manual warning.                                          |
-| `/violations`           | View a member's moderation history privately.                               |
-| `/clearviolations`      | Reset active warnings and violations while retaining audit history.         |
-| `/requestfurtherreview` | Refer an existing case for private review; a request alone takes no action. |
+Phrase checks, AI-assisted moderation, progressive actions, and human review.
 
-</details>
+</td>
+</tr>
+</table>
 
-<details>
-<summary><strong>⚙️ Channel & Maintenance</strong></summary>
+UJ responds in its configured chat channel, when mentioned, and when someone replies to one of its messages.
 
-| Command             | Description                                                                                   |
-| :------------------ | :-------------------------------------------------------------------------------------------- |
-| `/purge`            | Delete 1–1,000 recent messages from the current channel.                                      |
-| `/slowmode`         | Set the current channel's slowmode delay.                                                     |
-| `/lock` · `/unlock` | Lock or unlock the current channel.                                                           |
-| `/nuke`             | With confirmation, replace the current text channel. Message history is not transferred.      |
-| `/clearmembersdm`   | Delete UJ-authored messages in accessible member DMs. Bot owner or server administrator only. |
-| `/clearspecialdm`   | Delete UJ-authored messages in the special user's DM. Bot owner or server administrator only. |
+Replies are generated in English. Roman Urdu and Hinglish are accepted as input.
 
-</details>
+---
 
-<details>
-<summary><strong>📖 Prefix commands & command behaviour</strong></summary>
+## ⚡ Commands
 
-<br>
+### 💬 General & Account
 
-- Chat, moderation, and maintenance commands also work with a `?` prefix (for example, `?ping`), using the same handlers and permission checks.
-- Routine replies that are ephemeral for slash commands appear in the invoking channel and are deleted after 15 seconds. `?purge` results are deleted after 8 seconds.
-- Sensitive moderation reports, DM-cleanup confirmations, and `?nuke` confirmations are private in DMs. Cleanup prompts are deleted on completion or cancellation, cleanup results disappear after 15 seconds, and violation reports disappear on Close or after five minutes.
-- Quote a reason when it contains special punctuation. `?ban` also accepts `--delete-days 0-7` after the reason: `?ban @member "Repeated spam" --delete-days 2`.
-- The timeout, purge, slowmode, and ban ranges match their slash-command limits.
-- Moderation commands require the appropriate Discord permissions and are subject to role hierarchy.
+| Command | Description | Access |
+| :--- | :--- | :--- |
+| `/ping` | Check whether UJ is online. | Everyone |
+| `/about` | Get a short introduction to UJ. | Everyone |
+| `/avatar` | View a user's avatar. | Everyone |
+| `/forgetme` | Clear your saved conversation memory. | Everyone |
 
-**About `nuke`:** it requires **Manage Channels** and preserves category, topic, slowmode, NSFW setting, thread defaults, permissions, and approximate position. UJ also needs **View Channel**, **Send Messages**, and **Embed Links**. Attempts and outcomes are recorded through `LOG_CHANNEL_ID`.
+### 🎂 Birthdays
 
-</details>
+| Command | Description | Access |
+| :--- | :--- | :--- |
+| `/birthday` | Save or update your birthday. Without a date, view it. | Member |
+| `/birthdayview` | View your saved birthday privately. | Member |
+| `/birthdayremove` | Remove your birthday, with confirmation. | Member |
+| `/birthdayset` | Set or update another member's birthday. | Staff |
+| `/birthdaytest` | Post a test announcement in the current channel without recording a birthday. | Staff |
+| `/birthdaydisable` | Toggle automatic birthday announcements on or off. | Staff |
+
+<sub>Staff means the server owner, configured special user, or a member with Administrator, Moderate Members, or Manage Server permissions. The birth year is optional.</sub>
+
+### 🛡️ Member Moderation
+
+| Command | Description | Required Permission |
+| :--- | :--- | :--- |
+| `/kick` | Kick a member. | Kick Members |
+| `/ban` | Ban a user, with an optional message-deletion period. | Ban Members |
+| `/unban` | Unban a user by Discord ID. | Ban Members |
+| `/timeout` | Apply a timeout of up to 28 days. | Moderate Members |
+| `/cleartimeout` | Remove a member's timeout. | Moderate Members |
+| `/mute` · `/unmute` | Mute or unmute a member in voice chat. | Mute Members |
+| `/warn` | Issue and record a manual warning. | Moderate Members |
+| `/violations` | View a member's moderation history privately. | Authorized Staff |
+| `/clearviolations` | Reset active warnings and violations while retaining audit history. | Moderate Members |
+| `/requestfurtherreview` | Refer an existing case for private review. A request alone takes no action. | Authorized Staff |
+
+### ⚙️ Channel & Maintenance
+
+| Command | Description | Required Permission |
+| :--- | :--- | :--- |
+| `/purge` | Delete 1–1,000 recent messages from the current channel. | Manage Messages |
+| `/slowmode` | Set the current channel's slowmode delay. | Manage Channels |
+| `/lock` · `/unlock` | Lock or unlock the current channel. | Manage Roles |
+| `/nuke` | Replace the current text channel after confirmation. | Manage Channels |
+| `/role` | Manage server roles. | Manage Roles |
+| `/clearmembersdm` | Delete UJ-authored messages in accessible member DMs. | Server Admin / Bot Owner |
+| `/clearspecialdm` | Delete UJ-authored messages in the special user's DM. | Server Admin / Bot Owner |
+
+### 📝 Embed Management
+
+| Command | Description |
+| :--- | :--- |
+| `/embed` | Create an embed. |
+| `/embedimport` | Import an embed. |
+| `/embedpreview` | Preview an embed. |
+| `/embedsend` | Send a saved or prepared embed. |
+| `/embedlist` | View available saved embeds. |
+| `/embeddelete` | Delete a saved embed. |
+
+Embed commands require Manage Messages. The bot also needs the relevant sending and embedding permissions in the destination channel.
+
+### Command Behaviour
+
+- Chat, moderation, and maintenance commands support the `?` prefix through shared handlers where registered.
+- Slash-command replies that are configured as ephemeral appear in the invoking channel and are deleted after 15 seconds.
+- `?purge` results are deleted after 8 seconds.
+- Sensitive moderation reports, DM-cleanup confirmations, and `?nuke` confirmations are handled privately in DMs.
+- Cleanup prompts are deleted on completion or cancellation. Cleanup results disappear after 15 seconds.
+- Violation reports disappear when closed or after five minutes.
+- Quote reasons containing special punctuation.
+- `?ban` supports `--delete-days 0-7` after the reason.
+
+Example:
+
+```text
+?ban @member "Repeated spam" --delete-days 2
+```
+
+All moderation commands remain subject to Discord permissions and role hierarchy.
+
+**About `/nuke`:**
+
+The command requires Manage Channels and confirmation. It replaces the current text channel while preserving its category, topic, slowmode, NSFW setting, thread defaults, permissions, and approximate position. Message history is not transferred.
+
+UJ also needs View Channel, Send Messages, and Embed Links permissions. Attempts and outcomes are recorded through `LOG_CHANNEL_ID`.
+
+---
 
 ## 🚀 Getting Started
 
-**You need:** Python 3.11+, a Discord bot token, and a Google Gemini API key.
+### Requirements
 
-### 1. Install
+- Python 3.11+
+- A Discord bot token
+- A Google Gemini API key for chatbot and AI-assisted moderation features
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd UJ
+```
+
+### 2. Create a Virtual Environment
 
 **Windows PowerShell**
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
 ```
 
 **macOS / Linux**
@@ -150,141 +192,253 @@ Copy-Item .env.example .env
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
+```
+
+### 3. Install Dependencies
+
+```bash
 python -m pip install -r requirements.txt
+```
+
+For development and testing:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+### 4. Configure Environment Variables
+
+Create your environment file:
+
+**Windows PowerShell**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS / Linux**
+
+```bash
 cp .env.example .env
 ```
 
-### 2. Configure
+Configure the following variables:
 
-Edit `.env` with your own values. Do not share or commit it. In the Discord Developer Portal, enable **Message Content Intent** and **Server Members Intent**.
+| Variable | Required | Purpose |
+| :--- | :---: | :--- |
+| `DISCORD_TOKEN` | Yes | Discord bot token. |
+| `GEMINI_API_KEY` | Optional | Enables Gemini-powered chat and AI-assisted moderation. |
+| `GUILD_ID` | No | Sync slash commands to one server instead of globally. |
+| `CHAT_CHANNEL_ID` | No | Channel where ordinary messages are treated as chat prompts. |
+| `LOG_CHANNEL_ID` | No | Moderation notices and audit information. |
+| `MODERATION_REVIEW_CHANNEL_ID` | No | Destination for moderator review requests. Keep it distinct from the log channel. |
+| `MODERATION_VIOLATIONS_FILE` | No | Violation-store path. Defaults to `data/moderation_violations.json`. |
+| `BIRTHDAY_CHANNEL_ID` | No | Channel for automatic birthday announcements. |
+| `BIRTHDAY_TIMEZONE` | No | Birthday announcement timezone. Defaults to `Asia/Karachi`. |
 
-| Variable                       |     Required      | Purpose                                                                 |
-| :----------------------------- | :---------------: | :---------------------------------------------------------------------- |
-| `DISCORD_TOKEN`                |        Yes        | Discord bot token.                                                      |
-| `GEMINI_API_KEY`               | For chat & AI mod | Without it, the chatbot and automatic AI moderation cog are not loaded. |
-| `GUILD_ID`                     |        No         | Sync slash commands to one server; otherwise they sync globally.        |
-| `CHAT_CHANNEL_ID`              |        No         | Treat ordinary messages in this channel as chat prompts.                |
-| `LOG_CHANNEL_ID`               |        No         | Moderation notices and audit information.                               |
-| `MODERATION_REVIEW_CHANNEL_ID` |        No         | Moderator review destination; keep it distinct from the log channel.    |
-| `MODERATION_VIOLATIONS_FILE`   |        No         | Violation-store path; defaults to `data/moderation_violations.json`.    |
-| `BIRTHDAY_TIMEZONE`            |        No         | Timezone for birthday announcements; defaults to `Asia/Karachi`.        |
+**Important:**
 
-### 3. Run & Test
+- Never share your `.env` file.
+- Never commit tokens or API keys.
+- Enable Message Content Intent and Server Members Intent in the Discord Developer Portal.
+- Without `GEMINI_API_KEY`, the chatbot and AI-assisted moderation cog are not loaded.
+
+### 5. Run UJ
 
 ```bash
 python bot.py
+```
+
+### 6. Run Tests
+
+```bash
 python -m unittest discover -s tests
 ```
 
+For the development test suite:
+
+```bash
+python -m compileall -q .
+pytest -q
+```
+
+---
+
 ## 🛡️ Moderation
 
-Local phrase matching runs before Gemini and accounts for punctuation, spacing, repeated characters, zero-width characters, and leetspeak. Add server-specific phrases to `BLOCKED_PHRASES` in `configs/personality.py` (empty by default).
+UJ uses a layered moderation system combining local phrase matching, AI-assisted classification, progressive enforcement, and human review.
 
-| Case                          | Default behaviour                                  |
-| :---------------------------- | :------------------------------------------------- |
-| 1st and 2nd violations        | Warning stages                                     |
-| 3rd violation                 | 5-minute timeout                                   |
-| 4th violation                 | 15-minute timeout                                  |
-| 5th violation                 | 30-minute timeout                                  |
-| 6th and later                 | Protective timeout and moderator review escalation |
-| Serious configured categories | Immediate 30-minute protective timeout             |
+### Detection System
 
-- Flagged content gets no normal chatbot reply; configured deletion, notices, and actions apply.
-- Minor violations decay after 30 days; serious violations do not.
-- The special-user path differs for minor violations and can start a 30-minute upset mode.
-- Review controls persist across restarts. Missing permissions or role hierarchy can block an action, and the bot logs the failure.
+Local phrase matching runs before Gemini and accounts for:
 
-> **Human oversight matters.** Moderators retain the review workflow for escalated cases.
+- Punctuation and spacing variations.
+- Repeated characters.
+- Zero-width characters.
+- Common leetspeak substitutions.
+
+Server-specific phrases can be configured through `BLOCKED_PHRASES` in `configs/personality.py`. It is empty by default.
+
+### Progressive Moderation
+
+| Violation | Default Behaviour |
+| :--- | :--- |
+| 1st and 2nd | Warning stages |
+| 3rd | 5-minute timeout |
+| 4th | 15-minute timeout |
+| 5th | 30-minute timeout |
+| 6th and later | Protective timeout and moderator review escalation |
+| Serious configured categories | Immediate 30-minute protective timeout |
+
+### Additional Behaviour
+
+- Flagged content receives no normal chatbot reply.
+- Configured deletion, notices, and moderation actions are applied.
+- Minor violations decay after 30 days.
+- Serious violations do not decay.
+- The special-user moderation path differs for minor violations and can start a 30-minute upset mode.
+- Review controls persist across restarts.
+- Missing permissions or role hierarchy restrictions can prevent an action. UJ logs such failures.
+
+> **Human oversight matters.** Automated moderation is designed to support the community, not replace moderators. Escalated cases retain a human review workflow.
+
+---
 
 ## 🧠 Memory & Privacy
 
-| File                              | Contents                                                         |
-| :-------------------------------- | :--------------------------------------------------------------- |
-| `data/memory.json`                | Per-user conversation memory.                                    |
-| `data/birthdays.json`             | Saved birthdays (day, month, optional year).                     |
-| `data/moderation_violations.json` | Moderation history, which can include a limited message excerpt. |
-| `data/warnings.json`              | Legacy warning history.                                          |
+UJ stores runtime information locally using JSON files.
 
-- `/forgetme` clears your conversation memory. It does **not** delete moderation history. An active upset state is preserved.
+| File | Contents |
+| :--- | :--- |
+| `data/memory.json` | Per-user conversation memory. |
+| `data/birthdays.json` | Saved birthdays (day, month, optional year). |
+| `data/moderation_violations.json` | Moderation history, which can include a limited message excerpt. |
+| `data/warnings.json` | Legacy warning history. |
+
+### Memory Controls
+
+- `/forgetme` clears your saved conversation memory.
+- It does not delete moderation history.
+- An active upset state is preserved.
 - `/birthdayremove` deletes your saved birthday.
 
-> 🔒 These files contain user-linked information. Keep them private and never commit them.
+### Memory Limits
 
-<details>
-<summary><strong>Memory limits</strong></summary>
+| Limit | Default |
+| :--- | :--- |
+| Recent turns shown as raw context | 6 |
+| Summarization threshold | 8 buffered turns |
+| Maximum buffered turns | 16 |
+| Characters per saved message or reply | 200 |
+| Summary length | 500 characters |
+| Inactive-user pruning | 45 days |
+| Maximum users retained | 500 |
 
-| Limit                                 |          Default |
-| :------------------------------------ | ---------------: |
-| Recent turns shown as raw context     |                6 |
-| Summarization threshold               | 8 buffered turns |
-| Maximum buffered turns                |               16 |
-| Characters per saved message or reply |              200 |
-| Summary length                        |   500 characters |
-| Inactive-user pruning                 |          45 days |
-| Maximum users retained                |              500 |
+> 🔒 These files contain user-linked information. Keep them private, exclude them from version control, and restrict access to authorized operators.
 
-</details>
+---
 
 ## 🔧 Under The Hood
 
-<details>
-<summary><strong>How a response is assembled</strong></summary>
+### Architecture
 
-<br>
+UJ follows a Cog-based architecture using `discord.py`.
 
-1. **Check locally.** Phrase lists are normalized and matched before an AI request.
-2. **Bring context.** Recent channel history, per-user memory, and the persona are combined.
-3. **Ask Gemini.** A structured response classifies intent and moderation flags.
-4. **Respond or route.** Clean messages get a reply; flagged messages enter moderation.
+- **Cogs:** Discord commands, event listeners, and interactive workflows.
+- **Services:** Reusable business logic, AI integrations, moderation, and persistence.
+- **Configs:** Personality settings, memory limits, and moderation configuration.
+- **Data:** Local JSON-based runtime storage.
+- **Tests:** Unit tests and lifecycle checks.
 
-The persona and boundaries live in `configs/personality.py`. Conversation context is treated as context, not instructions.
-
-</details>
-
-<details>
-<summary><strong>Gemini reliability</strong></summary>
-
-<br>
-
-- Prefers `gemini-3.5-flash-lite`, falling back to `gemini-3.1-flash-lite`.
-- 20-second timeout per request; one retry on a 5xx response before fallback.
-- Rate limits pause calls using Google's retry hint; daily quota exhaustion triggers a longer cooldown.
-- Configured fallback text can be used if generation is unavailable.
-
-</details>
-
-<details>
-<summary><strong>Project structure</strong></summary>
+### Project Structure
 
 ```text
-.
-├── bot.py                         # Startup, intents, cog loading, command sync
+UJ/
+├── bot.py
 ├── cogs/
-│   ├── birthday.py                # Birthday commands and scheduler startup
-│   ├── avatar.py                  # User avatar url
-│   ├── chatbot.py                 # Chat, automatic moderation, review workflows
-│   ├── general.py                 # /ping, /about, /forgetme
-│   └── moderation.py              # Moderator commands
+│   ├── birthday.py
+│   ├── avatar.py
+│   ├── chatbot.py
+│   ├── general.py
+│   └── moderation.py
 ├── configs/
-│   └── personality.py             # Persona, memory, and moderation settings
-├── data/                          # Local runtime JSON data; keep private
+│   └── personality.py
 ├── services/
-│   ├── ai_responses.py            # Gemini prompts, structured output, retries
-│   ├── birthday.py                # Birthday storage, scheduler, announcements
-│   ├── memory.py                  # Per-user conversation memory
-│   ├── prefix_commands.py         # ? Prefix of every command
-│   ├── progressive_moderation.py  # Moderation and review state
-│   └── text_filter.py             # Phrase normalization and matching
-├── tests/                         # Offline unit and flow tests
+│   ├── ai_responses.py
+│   ├── birthday.py
+│   ├── memory.py
+│   ├── prefix_commands.py
+│   ├── progressive_moderation.py
+│   └── text_filter.py
+├── data/
+├── tests/
 ├── .env.example
-└── requirements.txt
+├── requirements.txt
+└── requirements-dev.txt
 ```
 
-</details>
+### How a Response Is Assembled
+
+1. **Local checks:** Incoming messages are normalized and checked against configured phrase lists.
+2. **Context preparation:** Recent channel history, per-user memory, and personality settings are combined.
+3. **AI processing:** Gemini receives the structured prompt and classifies the message.
+4. **Response routing:** Clean messages receive a chatbot response, while flagged messages enter the moderation workflow.
+
+The persona and behavioural boundaries are configured in `configs/personality.py`. Conversation context is treated as context, not as instructions.
+
+### Gemini Reliability
+
+UJ includes several reliability measures for Gemini requests:
+
+- Prefers `gemini-3.5-flash-lite`.
+- Falls back to `gemini-3.1-flash-lite`.
+- Uses a 20-second timeout per request.
+- Retries once after a 5xx response before fallback.
+- Handles rate limits using Google's retry hints.
+- Applies longer cooldowns when daily quota is exhausted.
+- Supports configured fallback text when generation is unavailable.
+
+### Data & Backups
+
+UJ currently uses JSON-based persistence rather than a relational database.
+
+Runtime files are created automatically under `data/` and are intentionally excluded from release archives.
+
+**Before deploying an update:**
+
+1. Back up the entire `data/` directory.
+2. Preserve existing JSON files.
+3. Update the application files and dependencies.
+4. Restart UJ and verify its functionality.
+
+Do not delete or replace existing runtime data during upgrades.
+
+### Development Checks
+
+Install development dependencies:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+Run the checks:
+
+```bash
+python -m compileall -q .
+pytest -q
+```
+
+The full test suite requires the runtime dependencies. Environments without `discord.py` or `google-genai` may be unable to collect all tests.
+
+---
 
 ## 📜 License
 
-UJ is proprietary software, not open source. All rights are reserved by **Amjad Imdad**. See [LICENSE](./LICENSE) for permission terms: copyright ownership does not itself grant permission to use, modify, fork, redistribute, or commercially exploit the software.
+UJ is proprietary software, not open source.
+
+All rights are reserved by **Amjad Imdad**. See [LICENSE](./LICENSE) for permission terms.
+
+Copyright ownership does not itself grant permission to use, modify, fork, redistribute, or commercially exploit the software.
 
 ---
 
@@ -292,77 +446,15 @@ UJ is proprietary software, not open source. All rights are reserved by **Amjad 
 
 ## ♡ Made by Amjad Imdad
 
-_The person behind UJ, built with care, curiosity, and a lot of iteration._
+*The person behind UJ, built with care, curiosity, and a lot of iteration.*
 
 <p>
-  <a href="mailto:amjadabro598@gmail.com"><img src="https://img.shields.io/badge/Gmail-E7A4BC?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"></a>
-  <a href="https://linkedin.com/in/amjadimdad"><img src="https://img.shields.io/badge/LinkedIn-9B8BCB?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"></a>
-  <a href="https://amjadimdad00.vercel.app"><img src="https://img.shields.io/badge/Portfolio-B69AD8?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"></a>
-  <a href="https://instagram.com/ig.amjadimdad"><img src="https://img.shields.io/badge/Instagram-D99BBE?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram"></a>
+<a href="mailto:amjadabro598@gmail.com"><img src="https://img.shields.io/badge/Gmail-E7A4BC?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"></a>
+<a href="https://linkedin.com/in/amjadimdad"><img src="https://img.shields.io/badge/LinkedIn-9B8BCB?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"></a>
+<a href="https://amjadimdad00.vercel.app"><img src="https://img.shields.io/badge/Portfolio-B69AD8?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"></a>
+<a href="https://instagram.com/ig.amjadimdad"><img src="https://img.shields.io/badge/Instagram-D99BBE?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram"></a>
 </p>
 
 <sub>Thanks for stopping by. ♡</sub>
 
 </div>
-
-
-## 🧱 Architecture & maintenance
-
-The project keeps its existing `discord.py` Cog-based design. Commands and Discord event listeners live in `cogs/`; reusable business logic and JSON-backed persistence live in `services/`; bot personality and feature settings live in `configs/`. The bot intentionally retains its existing command names and the `?` prefix adapter, so slash and prefix entry points continue to share the same handlers where supported.
-
-```text
-UJ/
-├── bot.py                    # Bot construction, extension loading, sync, shutdown
-├── cogs/                     # Discord commands, listeners, and interactive views
-├── configs/                  # Personality and feature configuration
-├── services/                 # AI, memory, birthday, moderation, and storage logic
-├── data/                     # Runtime JSON data; created automatically (not distributed)
-├── tests/                    # Unit and lifecycle tests
-├── .env.example               # Environment variable template
-├── requirements.txt          # Runtime dependencies
-└── requirements-dev.txt      # Runtime + test dependencies
-```
-
-### Data and backups
-
-UJ currently uses JSON files rather than a relational database. Runtime files are created under `data/` and are intentionally excluded from release archives. Back up the entire `data/` directory before deploying updates. Do not delete or replace these files during an upgrade. The moderation violation store, birthdays, saved embeds, guild settings, and chatbot memory each retain their existing file-backed format.
-
-### Development checks
-
-Install development dependencies with `python -m pip install -r requirements-dev.txt`, then run:
-
-```bash
-python -m compileall -q .
-pytest -q
-```
-
-The full test suite requires the runtime dependencies and cannot be collected in environments where `discord.py` or `google-genai` are unavailable.
-
-### Environment variables
-
-`DISCORD_TOKEN` is required. `GEMINI_API_KEY` enables the Gemini chatbot and AI-assisted moderation; without it, the chatbot cog is intentionally not loaded. `GUILD_ID` optionally enables fast guild-scoped slash-command synchronization. `BIRTHDAY_CHANNEL_ID` selects the automatic birthday announcement channel, and `BIRTHDAY_TIMEZONE` defaults to `Asia/Karachi`. Birthday announcement copy remains hardcoded in the service; automatic posts use `BIRTHDAY_CHANNEL_ID`, while the test command posts only in the channel where it is invoked.
-
-### Complete command and permission reference
-
-All listed slash commands retain their existing names. The `?` prefix is supported for the commands listed in `services/prefix_commands.py`; use `?help` only if a separate help command is added later.
-
-| Command | Required access |
-| :--- | :--- |
-| `/ping`, `/about`, `/forgetme`, `/avatar` | Any member (avatar's optional target is public profile information). |
-| `/birthday`, `/birthdayview`, `/birthdayremove` | Any member; each member manages their own record. |
-| `/birthdayset`, `/birthdaytest`, `/birthdaydisable` | Server owner, configured special user, or member with Administrator, Moderate Members, or Manage Server. |
-| `/role` | Manage Roles; the bot also needs role-management permission and a sufficiently high role. |
-| `/embed`, `/embedimport`, `/embedpreview`, `/embedsend`, `/embedlist`, `/embeddelete` | Manage Messages; the bot needs the relevant send/embed permissions in the destination. |
-| `/kick` | Kick Members. |
-| `/ban`, `/unban` | Ban Members. |
-| `/timeout`, `/cleartimeout`, `/warn`, `/clearviolations` | Moderate Members. |
-| `/mute`, `/unmute` | Mute Members. |
-| `/purge` | Manage Messages. |
-| `/slowmode` | Manage Channels. |
-| `/lock`, `/unlock` | Manage Roles (to edit the default-role channel overwrite). |
-| `/nuke` | Manage Channels, plus the bot's channel-management and channel-access permissions. Confirmation is required. |
-| `/violations` | Authorized moderator / server owner / configured special user; private response. |
-| `/requestfurtherreview` | Server owner, Administrator, Moderate Members, or configured special user. |
-| `/clearmembersdm`, `/clearspecialdm` | Server administrator or bot owner; these perform bulk message cleanup. |
-
-`?` prefix equivalents are registered for: `ping`, `about`, `forgetme`, `kick`, `ban`, `unban`, `timeout`, `cleartimeout`, `mute`, `unmute`, `warn`, `violations`, `clearviolations`, `requestfurtherreview`, `purge`, `slowmode`, `lock`, `unlock`, `nuke`, `clearmembersdm`, `clearspecialdm`, `avatar`, `birthday`, `birthdayview`, `birthdayremove`, `birthdayset`, `birthdaytest`, `birthdaydisable`, `role`, `embed`, `embedimport`, `embedpreview`, `embedsend`, `embedlist`, and `embeddelete`.
