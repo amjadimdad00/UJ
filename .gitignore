@@ -1,7 +1,4 @@
 .env
 venv/
 __pycache__/
-data/warnings.json
-data/memory.json
-data/memory.*
-data/moderation_violations.json
+data/*.json
