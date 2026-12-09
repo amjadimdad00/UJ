@@ -37,6 +37,13 @@ PREFIX_TO_SLASH_COMMAND = {
     "birthdayset": "birthdayset",
     "birthdaytest": "birthdaytest",
     "birthdaydisable": "birthdaydisable",
+    "role": "role",
+    "embed": "embed",
+    "embedimport": "embedimport",
+    "embedpreview": "embedpreview",
+    "embedsend": "embedsend",
+    "embedlist": "embedlist",
+    "embeddelete": "embeddelete"
 }
 
 _PRIVATE_PREFIX_COMMANDS = {
@@ -52,6 +59,11 @@ _PRIVATE_PREFIX_COMMANDS = {
     "birthdayset",
     "birthdaytest",
     "birthdaydisable",
+    "role",
+    "embedsave",
+    "embedsend",
+    "embedlist",
+    "embeddelete"
 }
 
 
@@ -179,6 +191,12 @@ async def _member(ctx: commands.Context, value: str) -> discord.Member:
 async def _user(ctx: commands.Context, value: str) -> discord.User:
     return await commands.UserConverter().convert(ctx, value)
 
+async def _role(ctx: commands.Context, value: str) -> discord.Role:
+    return await commands.RoleConverter().convert(ctx, value)
+
+async def _text_channel(ctx: commands.Context, value: str) -> discord.TextChannel:
+    return await commands.TextChannelConverter().convert(ctx, value)
+
 
 async def _parse_arguments(
     ctx: commands.Context,
@@ -289,6 +307,40 @@ async def _parse_arguments(
         if len(values) != 1:
             raise PrefixArgumentError("?slowmode requires one duration in seconds.")
         return [_integer(values[0], "seconds", 0, 21600)]
+    if name == "role":
+        if len(values) != 3 or values[0].lower() not in ("give", "remove"):
+            raise PrefixArgumentError("Use ?role give @member @role or ?role remove @member @role.")
+        return [values[0].lower(), await _member(ctx, values[1]), await _role(ctx, values[2])]
+    if name == "embed":
+        if len(values) > 1:
+            raise PrefixArgumentError("Use ?embed [#channel].")
+
+        if not values:
+            return [None]
+
+        return [await _text_channel(ctx, values[0])]
+    if name == "embedimport":
+        parts = arguments.split(maxsplit=1)
+        if len(parts) != 2:
+            raise PrefixArgumentError("Use ?embedimport <key> <embed JSON>.")
+        return parts
+    if name == "embedpreview":
+        if len(values) != 1:
+            raise PrefixArgumentError("Use ?embedpreview <key>.")
+        return [values[0]]
+    if name == "embedsend":
+        if len(values) not in (1, 2):
+            raise PrefixArgumentError("Use ?embedsend <key> [#channel].")
+        channel = await _text_channel(ctx, values[1]) if len(values) == 2 else None
+        return [values[0], channel]
+    if name == "embedlist":
+        if values:
+            raise PrefixArgumentError("?embedlist does not accept arguments.")
+        return []
+    if name == "embeddelete":
+        if len(values) != 1:
+            raise PrefixArgumentError("Use ?embeddelete <key>.")
+        return [values[0]]
     raise PrefixArgumentError(f"?{name} is not configured.")
 
 
@@ -364,7 +416,7 @@ async def _prefix_command_error(
             app_error = (
                 cause
                 if isinstance(cause, app_commands.AppCommandError)
-                else app_commands.CommandInvokeError(cause)
+                else app_commands.CommandInvokeError(slash_command, cause)
             )
             await handler(_PrefixInteraction(ctx), app_error)
             return

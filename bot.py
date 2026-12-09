@@ -12,6 +12,8 @@ from services.ai_responses import AIResponseService
 from services.memory import MemoryStore
 from services.prefix_commands import register_prefix_commands
 from services.progressive_moderation import ProgressiveModerationStore
+from services.guild_settings import GuildSettingsStore
+from services.saved_embeds import SavedEmbedStore
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -38,10 +40,12 @@ class Bot(commands.Bot):
         intents.message_content = True  # must also be enabled in the Developer Portal
         intents.members = True  # enable Server Members Intent in the Portal
         super().__init__(command_prefix=("!", "?"), intents=intents)
+        self.data_path = Path(__file__).resolve().parent / "data"
+        self.data_path.mkdir(parents=True, exist_ok=True)
         self.ai_responses = AIResponseService()
-        self.memory = MemoryStore(
-            Path(__file__).parent / "data" / "memory.json", **MEMORY_SETTINGS
-        )
+        self.guild_settings = GuildSettingsStore(self.data_path / "guild_settings.json")
+        self.saved_embeds = SavedEmbedStore(self.data_path / "saved_embeds.json")
+        self.memory = MemoryStore(self.data_path / "memory.json", **MEMORY_SETTINGS)
         violations_path = os.getenv("MODERATION_VIOLATIONS_FILE") or "data/moderation_violations.json"
         if not os.path.isabs(violations_path):
             violations_path = str(Path(__file__).parent / violations_path)
@@ -53,7 +57,13 @@ class Bot(commands.Bot):
         )
 
     async def close(self) -> None:
+        """Unload cogs first so their background tasks stop before shared clients close."""
         try:
+            for cog_name in tuple(self.cogs):
+                try:
+                    await self.remove_cog(cog_name)
+                except Exception:
+                    log.exception("Failed to unload cog %s during shutdown", cog_name)
             self.memory.flush(force=True)
             await self.ai_responses.close()
         finally:
@@ -63,6 +73,12 @@ class Bot(commands.Bot):
         log.error("Command error", exc_info=error)
 
     async def setup_hook(self) -> None:
+        birthday_channel = os.getenv("BIRTHDAY_CHANNEL_ID", "").strip()
+        if birthday_channel and (not birthday_channel.isdecimal() or int(birthday_channel) <= 0):
+            log.warning("BIRTHDAY_CHANNEL_ID is invalid; automatic birthday announcements will be skipped")
+        if not birthday_channel:
+            log.warning("BIRTHDAY_CHANNEL_ID is not configured; automatic birthday announcements are unavailable")
+
         # Load every file in cogs/ as an extension
         for file in (Path(__file__).parent / "cogs").glob("*.py"):
             if not file.name.startswith("_"):

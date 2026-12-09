@@ -304,3 +304,65 @@ _The person behind UJ, built with care, curiosity, and a lot of iteration._
 <sub>Thanks for stopping by. ♡</sub>
 
 </div>
+
+
+## 🧱 Architecture & maintenance
+
+The project keeps its existing `discord.py` Cog-based design. Commands and Discord event listeners live in `cogs/`; reusable business logic and JSON-backed persistence live in `services/`; bot personality and feature settings live in `configs/`. The bot intentionally retains its existing command names and the `?` prefix adapter, so slash and prefix entry points continue to share the same handlers where supported.
+
+```text
+UJ/
+├── bot.py                    # Bot construction, extension loading, sync, shutdown
+├── cogs/                     # Discord commands, listeners, and interactive views
+├── configs/                  # Personality and feature configuration
+├── services/                 # AI, memory, birthday, moderation, and storage logic
+├── data/                     # Runtime JSON data; created automatically (not distributed)
+├── tests/                    # Unit and lifecycle tests
+├── .env.example               # Environment variable template
+├── requirements.txt          # Runtime dependencies
+└── requirements-dev.txt      # Runtime + test dependencies
+```
+
+### Data and backups
+
+UJ currently uses JSON files rather than a relational database. Runtime files are created under `data/` and are intentionally excluded from release archives. Back up the entire `data/` directory before deploying updates. Do not delete or replace these files during an upgrade. The moderation violation store, birthdays, saved embeds, guild settings, and chatbot memory each retain their existing file-backed format.
+
+### Development checks
+
+Install development dependencies with `python -m pip install -r requirements-dev.txt`, then run:
+
+```bash
+python -m compileall -q .
+pytest -q
+```
+
+The full test suite requires the runtime dependencies and cannot be collected in environments where `discord.py` or `google-genai` are unavailable.
+
+### Environment variables
+
+`DISCORD_TOKEN` is required. `GEMINI_API_KEY` enables the Gemini chatbot and AI-assisted moderation; without it, the chatbot cog is intentionally not loaded. `GUILD_ID` optionally enables fast guild-scoped slash-command synchronization. `BIRTHDAY_CHANNEL_ID` selects the automatic birthday announcement channel, and `BIRTHDAY_TIMEZONE` defaults to `Asia/Karachi`. Birthday announcement copy remains hardcoded in the service; automatic posts use `BIRTHDAY_CHANNEL_ID`, while the test command posts only in the channel where it is invoked.
+
+### Complete command and permission reference
+
+All listed slash commands retain their existing names. The `?` prefix is supported for the commands listed in `services/prefix_commands.py`; use `?help` only if a separate help command is added later.
+
+| Command | Required access |
+| :--- | :--- |
+| `/ping`, `/about`, `/forgetme`, `/avatar` | Any member (avatar's optional target is public profile information). |
+| `/birthday`, `/birthdayview`, `/birthdayremove` | Any member; each member manages their own record. |
+| `/birthdayset`, `/birthdaytest`, `/birthdaydisable` | Server owner, configured special user, or member with Administrator, Moderate Members, or Manage Server. |
+| `/role` | Manage Roles; the bot also needs role-management permission and a sufficiently high role. |
+| `/embed`, `/embedimport`, `/embedpreview`, `/embedsend`, `/embedlist`, `/embeddelete` | Manage Messages; the bot needs the relevant send/embed permissions in the destination. |
+| `/kick` | Kick Members. |
+| `/ban`, `/unban` | Ban Members. |
+| `/timeout`, `/cleartimeout`, `/warn`, `/clearviolations` | Moderate Members. |
+| `/mute`, `/unmute` | Mute Members. |
+| `/purge` | Manage Messages. |
+| `/slowmode` | Manage Channels. |
+| `/lock`, `/unlock` | Manage Roles (to edit the default-role channel overwrite). |
+| `/nuke` | Manage Channels, plus the bot's channel-management and channel-access permissions. Confirmation is required. |
+| `/violations` | Authorized moderator / server owner / configured special user; private response. |
+| `/requestfurtherreview` | Server owner, Administrator, Moderate Members, or configured special user. |
+| `/clearmembersdm`, `/clearspecialdm` | Server administrator or bot owner; these perform bulk message cleanup. |
+
+`?` prefix equivalents are registered for: `ping`, `about`, `forgetme`, `kick`, `ban`, `unban`, `timeout`, `cleartimeout`, `mute`, `unmute`, `warn`, `violations`, `clearviolations`, `requestfurtherreview`, `purge`, `slowmode`, `lock`, `unlock`, `nuke`, `clearmembersdm`, `clearspecialdm`, `avatar`, `birthday`, `birthdayview`, `birthdayremove`, `birthdayset`, `birthdaytest`, `birthdaydisable`, `role`, `embed`, `embedimport`, `embedpreview`, `embedsend`, `embedlist`, and `embeddelete`.

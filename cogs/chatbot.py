@@ -2801,6 +2801,14 @@ class Chatbot(commands.Cog):
             self._summarizing.discard(user_id)
 
     async def cog_unload(self) -> None:
+        """Stop every task owned by this cog before its resources are released."""
+        tasks = tuple(self._background_tasks)
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self._background_tasks.clear()
         if self.memory is not None:
             self.memory.flush(force=True)
 

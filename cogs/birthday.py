@@ -39,20 +39,16 @@ def _is_leap_year(year: int) -> bool:
 
 
 def _authorized_moderator(user: discord.User | discord.Member) -> bool:
-    """Check if user has moderation permissions."""
+    """Check owner, configured special-user, and staff permissions consistently."""
+    guild = getattr(user, "guild", None)
+    is_owner = guild is not None and getattr(user, "id", None) == getattr(guild, "owner_id", None)
+    is_special = is_special_user(getattr(user, "id", 0))
     permissions = getattr(user, "guild_permissions", None)
-    return bool(
-        getattr(user, "id", None) == getattr(getattr(user, "guild", None), "owner_id", None)
-        if getattr(user, "guild", None)
-        else False
-        or getattr(user, "id", None) == 1418251198867181628  # Special user
-        or permissions is not None
-        and (
-            getattr(permissions, "administrator", False)
-            or getattr(permissions, "moderate_members", False)
-            or getattr(permissions, "manage_guild", False)
-        )
+    is_staff = permissions is not None and any(
+        getattr(permissions, permission, False)
+        for permission in ("administrator", "moderate_members", "manage_guild")
     )
+    return bool(is_owner or is_special or is_staff)
 
 
 class BirthdayCog(commands.Cog):
