@@ -71,6 +71,12 @@ class PrefixCommandTests(unittest.IsolatedAsyncioTestCase):
             "birthdayset": "member 12 3 2000",
             "birthdaytest": "",
             "birthdaydisable": "",
+            "role": "give member role",
+            "embed": "",
+            "embedpreview": "key",
+            "embedsend": "key",
+            "embedlist": "",
+            "embeddelete": "key",
         }
         self.assertEqual(set(test_arguments), set(PREFIX_TO_SLASH_COMMAND))
 
@@ -102,6 +108,7 @@ class PrefixCommandTests(unittest.IsolatedAsyncioTestCase):
                     guild=guild,
                     channel=channel,
                     author=author,
+                    message=SimpleNamespace(attachments=[]),
                 )
 
                 with patch(
@@ -109,6 +116,9 @@ class PrefixCommandTests(unittest.IsolatedAsyncioTestCase):
                     new=AsyncMock(return_value=object()),
                 ), patch(
                     "services.prefix_commands._user",
+                    new=AsyncMock(return_value=object()),
+                ), patch(
+                    "services.prefix_commands._role",
                     new=AsyncMock(return_value=object()),
                 ):
                     await _dispatch_prefix_command(ctx, prefix_name, arguments)

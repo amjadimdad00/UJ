@@ -37,6 +37,7 @@ from configs.personality import (
 from services.progressive_moderation import ProgressiveModerationStore
 
 log = logging.getLogger("bot.chat")
+
 WARN_FILE = Path(__file__).parent.parent / "data" / "warnings.json"
 
 

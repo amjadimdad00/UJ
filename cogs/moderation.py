@@ -1654,13 +1654,8 @@ class Moderation(commands.Cog):
         )
         if special_user_id is None:
             await i.edit_original_response(
-                content=(
-                    f"Found {len(bot_messages)} message(s) authored by this bot in the "
-                    "SPECIAL user's DM. Confirm to delete only those messages."
-                ),
-                view=view,
+                content="No SPECIAL user is configured, so no DM was accessed. No messages were deleted."
             )
-            view.message = await i.original_response()
             return
         if self.bot.user is None:
             await i.edit_original_response(

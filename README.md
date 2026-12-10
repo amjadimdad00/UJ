@@ -127,11 +127,10 @@ Replies are generated in English. Roman Urdu and Hinglish are accepted as input.
 
 | Command | Description |
 | :--- | :--- |
-| `/embed` | Create an embed. |
-| `/embedimport` | Import an embed. |
-| `/embedpreview` | Preview an embed. |
+| `/embed` | Create an embed. Attach a `.json` file to import one. |
+| `/embedpreview` | Preview a saved embed. |
 | `/embedsend` | Send a saved or prepared embed. |
-| `/embedlist` | View available saved embeds. |
+| `/embedlist` | View saved embed keys. |
 | `/embeddelete` | Delete a saved embed. |
 
 Embed commands require Manage Messages. The bot also needs the relevant sending and embedding permissions in the destination channel.
@@ -354,23 +353,28 @@ UJ follows a Cog-based architecture using `discord.py`.
 
 ```text
 UJ/
-├── bot.py
-├── cogs/
-│   ├── birthday.py
-│   ├── avatar.py
-│   ├── chatbot.py
-│   ├── general.py
-│   └── moderation.py
+├── bot.py                     # loads every cogs/*.py file and syncs slash commands
+├── cogs/                      # Discord layer: slash commands, listeners, views
+│   ├── avatar.py              # /avatar
+│   ├── birthday.py            # /birthday* commands and daily announcements
+│   ├── chatbot.py             # chat replies, moderation review views, /requestfurtherreview
+│   ├── embeds.py              # /embed* commands
+│   ├── general.py             # /ping, /about, /forgetme
+│   ├── greeting.py            # welcome and goodbye messages
+│   ├── moderation.py          # moderation, purge, slowmode, lock, nuke, DM cleanup
+│   └── roles.py               # /role
 ├── configs/
-│   └── personality.py
-├── services/
+│   └── personality.py         # persona, rules, limits (edit with care)
+├── services/                  # logic and storage, no slash-command decorators
 │   ├── ai_responses.py
 │   ├── birthday.py
+│   ├── guild_settings.py
 │   ├── memory.py
-│   ├── prefix_commands.py
+│   ├── prefix_commands.py     # ?command support that reuses slash handlers
 │   ├── progressive_moderation.py
+│   ├── saved_embeds.py
 │   └── text_filter.py
-├── data/
+├── data/                      # runtime JSON files (not in version control)
 ├── tests/
 ├── .env.example
 ├── requirements.txt

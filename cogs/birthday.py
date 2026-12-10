@@ -386,7 +386,7 @@ class BirthdayCog(commands.Cog):
         )
 
         try:
-            message = await channel.send(embed=embed)
+            await channel.send(embed=embed)
             await interaction.response.send_message(
                 f"Test announcement sent in {channel.mention}!",
                 ephemeral=True,

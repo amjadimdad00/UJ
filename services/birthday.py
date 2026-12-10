@@ -6,14 +6,12 @@ import logging
 import os
 import shutil
 import random
-from collections import Counter
 from datetime import datetime, time, timezone, timedelta
 from pathlib import Path
 from typing import Any
 
 import discord
 import pytz
-from discord import Guild, Member
 
 from configs.personality import NAME
 
@@ -274,7 +272,6 @@ class BirthdayStore:
     def was_announced_on(self, user_id: int | str, year: int, month: int, day: int) -> bool:
         """Check if a member was announced on a specific date."""
         user_id_str = str(user_id)
-        date_key = f"{year}-{month:02d}-{day:02d}"
 
         if user_id_str not in self._announcements:
             return False
@@ -595,6 +592,6 @@ async def BirthdayScheduler(bot, store: BirthdayStore, timezone_str: str = "Asia
         except asyncio.CancelledError:
             log.info("Birthday scheduler cancelled")
             break
-        except Exception as error:
+        except Exception:
             log.exception("Unexpected error in birthday scheduler")
             await asyncio.sleep(60)

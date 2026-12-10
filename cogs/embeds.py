@@ -6,7 +6,7 @@
 /embedlist                   list saved keys
 /embeddelete key             delete a saved embed
 
-Prefix versions: ?embedimport, ?embedpreview, ?embedsend, ?embedlist, ?embeddelete.
+Prefix versions: ?embed (attach a .json file to import), ?embedpreview, ?embedsend, ?embedlist, ?embeddelete.
 Inside saved embeds you can write {server} (server name) and {count} (member number);
 they are filled in when the embed is posted.
 """

@@ -61,7 +61,6 @@ _PRIVATE_PREFIX_COMMANDS = {
     "role",
     "embed",
     "embedpreview",
-    "embedsave",
     "embedsend",
     "embedlist",
     "embeddelete"

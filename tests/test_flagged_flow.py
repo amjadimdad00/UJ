@@ -17,7 +17,7 @@ if __package__ in (None, ""):
 from bot import _configured_guild_id
 from cogs.chatbot import Chatbot, Result, SpecialPersonReviewView
 from cogs.chatbot import DismissReviewModal, HumanReviewView
-from cogs.moderation import ClearMembersDMView, ClearSpecialDMView, Moderation
+from cogs.moderation import ClearMembersDMView, Moderation
 from configs.personality import FALLBACK_RESPONSES, FLAGGED_MESSAGE_POLICY
 from services.memory import MemoryStore
 from services.progressive_moderation import ProgressiveModerationStore
