@@ -1,7 +1,6 @@
 """Embeds.
 
 /embed                       quick form: title, description, color, image, footer
-/embedimport key embed_json  save an embed from JSON (the same JSON format Discord bots use)
 /embedpreview key            show a saved embed to you only
 /embedsend key [channel]     post a saved embed anywhere
 /embedlist                   list saved keys
@@ -11,6 +10,7 @@ Prefix versions: ?embedimport, ?embedpreview, ?embedsend, ?embedlist, ?embeddele
 Inside saved embeds you can write {server} (server name) and {count} (member number);
 they are filled in when the embed is posted.
 """
+
 
 import json
 import logging
@@ -24,10 +24,13 @@ from services.saved_embeds import normalize_key
 
 log = logging.getLogger("bot.embeds")
 
-DEFAULT_COLOR = 0xFF69B4  # the same pink UJ uses elsewhere
+DEFAULT_COLOR = 0xFF69B4
 NO_MENTIONS = discord.AllowedMentions.none()
-MAX_JSON_LENGTH = 6000
+
+MAX_JSON_LENGTH = 8000
 MAX_FIELDS = 25
+MAX_EMBED_LENGTH = 6000
+
 LIMITS = {
     "title": 256,
     "description": 4096,
@@ -38,29 +41,47 @@ LIMITS = {
 }
 
 
-# ----- validation ----------------------------------------------------------------------
-
+# =============================================================================
+# VALIDATION HELPERS
+# =============================================================================
 
 def parse_color(value) -> int | None:
-    """Accept a Discord color number, or hex text like '#ffb6c1'. Empty means the default pink."""
+    """Accept Discord color integers or HEX strings."""
+
     if value is None or value == "":
         return DEFAULT_COLOR
+
     if isinstance(value, bool):
         return None
+
     if isinstance(value, int):
         return value if 0 <= value <= 0xFFFFFF else None
+
     if isinstance(value, str):
-        cleaned = value.strip().lower().removeprefix("#").removeprefix("0x")
-        if len(cleaned) == 6 and all(ch in "0123456789abcdef" for ch in cleaned):
+        cleaned = value.strip().lower()
+        cleaned = cleaned.removeprefix("#").removeprefix("0x")
+
+        if (
+            len(cleaned) == 6
+            and all(char in "0123456789abcdef" for char in cleaned)
+        ):
             return int(cleaned, 16)
+
     return None
 
 
-def is_web_url(text) -> bool:
-    if not isinstance(text, str):
+def is_web_url(value) -> bool:
+    if not isinstance(value, str):
         return False
-    parsed = urlparse(text)
-    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+    try:
+        parsed = urlparse(value.strip())
+        return (
+            parsed.scheme in ("http", "https")
+            and bool(parsed.netloc)
+        )
+    except ValueError:
+        return False
 
 
 def _as_dict(value) -> dict:
@@ -70,21 +91,37 @@ def _as_dict(value) -> dict:
 def _text(value, limit: int, label: str) -> str:
     if value is None:
         return ""
+
     if not isinstance(value, str):
         raise ValueError(f"{label} must be text.")
+
+    value = value.strip()
+
     if len(value) > limit:
-        raise ValueError(f"{label} is longer than {limit} characters.")
-    return value.strip()
+        raise ValueError(
+            f"{label} cannot exceed {limit} characters."
+        )
+
+    return value
 
 
 def _url(value, label: str) -> str:
     if value in (None, ""):
         return ""
-    if not is_web_url(value):
-        raise ValueError(f"{label} must be a full http or https link.")
-    return value
 
-def _parse_modal_settings(raw: str, allowed_keys: set[str], repeatable: set[str] = frozenset()):
+    if not is_web_url(value):
+        raise ValueError(
+            f"{label} must be a valid HTTP or HTTPS URL."
+        )
+
+    return value.strip()
+
+
+def _parse_modal_settings(
+    raw: str,
+    allowed_keys: set[str],
+    repeatable: set[str] = frozenset(),
+):
     options = {}
     repeated = {}
 
@@ -96,11 +133,19 @@ def _parse_modal_settings(raw: str, allowed_keys: set[str], repeatable: set[str]
 
         if ":" not in line:
             raise ValueError(
-                f"Invalid setting on line {line_number}. Use `Setting: value`."
+                f"Invalid setting on line {line_number}. "
+                "Use `Setting: value`."
             )
 
         key, value = line.split(":", 1)
-        key = key.strip().lower().replace("_", " ").replace("-", " ")
+
+        key = (
+            key.strip()
+            .lower()
+            .replace("_", " ")
+            .replace("-", " ")
+        )
+
         value = value.strip()
 
         if key not in allowed_keys:
@@ -110,21 +155,69 @@ def _parse_modal_settings(raw: str, allowed_keys: set[str], repeatable: set[str]
             repeated.setdefault(key, []).append(value)
         else:
             if key in options:
-                raise ValueError(f"Specify `{key}` only once.")
+                raise ValueError(
+                    f"Specify `{key}` only once."
+                )
+
             options[key] = value
 
     return options, repeated
 
+
+def _validate_total_length(data: dict) -> None:
+    """Validate Discord's total embed character limit."""
+
+    author = _as_dict(data.get("author"))
+    footer = data.get("footer") or {}
+
+    if isinstance(footer, str):
+        footer = {"text": footer}
+
+    total = (
+        len(data.get("title", ""))
+        + len(data.get("description", ""))
+        + len(author.get("name", ""))
+        + len(footer.get("text", ""))
+        + sum(
+            len(field["name"]) + len(field["value"])
+            for field in data.get("fields", [])
+        )
+    )
+
+    if total > MAX_EMBED_LENGTH:
+        raise ValueError(
+            "The total embed content exceeds Discord's "
+            "6000-character limit."
+        )
+
+
+# =============================================================================
+# JSON VALIDATION
+# =============================================================================
+
 def clean_embed_json(raw: str) -> dict:
-    """Check pasted embed JSON and return a clean saved embed. Raises ValueError with a reason."""
-    if len(raw) > MAX_JSON_LENGTH:
-        raise ValueError(f"The JSON is longer than {MAX_JSON_LENGTH} characters.")
+    """Validate Discord embed JSON and return normalized saved data."""
+
+    if not isinstance(raw, str):
+        raise ValueError("JSON content must be text.")
+
+    if len(raw.encode("utf-8")) > MAX_JSON_LENGTH:
+        raise ValueError(
+            f"The JSON file cannot exceed {MAX_JSON_LENGTH} bytes."
+        )
+
     try:
         data = json.loads(raw)
+
     except json.JSONDecodeError as error:
-        raise ValueError(f"That isn't valid JSON ({error.msg}).") from error
+        raise ValueError(
+            f"Invalid JSON: {error.msg}."
+        ) from error
+
     if not isinstance(data, dict):
-        raise ValueError("The JSON must be a single embed object that starts with `{`.")
+        raise ValueError(
+            "The JSON must be a single embed object."
+        )
 
     author = _as_dict(data.get("author"))
     footer = _as_dict(data.get("footer"))
@@ -132,63 +225,183 @@ def clean_embed_json(raw: str) -> dict:
     thumbnail = _as_dict(data.get("thumbnail"))
 
     raw_fields = data.get("fields") or []
-    if not isinstance(raw_fields, list) or len(raw_fields) > MAX_FIELDS:
-        raise ValueError(f"Use up to {MAX_FIELDS} fields.")
+
+    if not isinstance(raw_fields, list):
+        raise ValueError("Fields must be a JSON array.")
+
+    if len(raw_fields) > MAX_FIELDS:
+        raise ValueError(
+            f"Use a maximum of {MAX_FIELDS} fields."
+        )
+
     fields = []
+
     for item in raw_fields:
-        item = _as_dict(item)
-        name = _text(item.get("name"), LIMITS["field_name"], "A field name")
-        value = _text(item.get("value"), LIMITS["field_value"], "A field value")
+        if not isinstance(item, dict):
+            raise ValueError("Every field must be an object.")
+
+        name = _text(
+            item.get("name"),
+            LIMITS["field_name"],
+            "Field name",
+        )
+
+        value = _text(
+            item.get("value"),
+            LIMITS["field_value"],
+            "Field value",
+        )
+
         if not name or not value:
-            raise ValueError("Every field needs both a name and a value.")
-        fields.append({"name": name, "value": value, "inline": bool(item.get("inline", False))})
+            raise ValueError(
+                "Every field needs both a name and a value."
+            )
+
+        inline = item.get("inline", False)
+
+        if not isinstance(inline, bool):
+            raise ValueError(
+                "Field inline must be true or false."
+            )
+
+        fields.append({
+            "name": name,
+            "value": value,
+            "inline": inline,
+        })
 
     color = parse_color(data.get("color"))
+
     if color is None:
-        raise ValueError("That color isn't valid.")
+        raise ValueError("Invalid embed color.")
 
     cleaned = {
-        "title": _text(data.get("title"), LIMITS["title"], "The title"),
-        "description": _text(data.get("description"), LIMITS["description"], "The description"),
-        "url": _url(data.get("url"), "The title link"),
+        "title": _text(
+            data.get("title"),
+            LIMITS["title"],
+            "Title",
+        ),
+        "description": _text(
+            data.get("description"),
+            LIMITS["description"],
+            "Description",
+        ),
+        "url": _url(
+            data.get("url"),
+            "Title URL",
+        ),
         "color": color,
         "author": {
-            "name": _text(author.get("name"), LIMITS["author"], "The author name"),
-            "url": _url(author.get("url"), "The author link"),
-            "icon_url": _url(author.get("icon_url"), "The author icon"),
+            "name": _text(
+                author.get("name"),
+                LIMITS["author"],
+                "Author name",
+            ),
+            "url": _url(
+                author.get("url"),
+                "Author URL",
+            ),
+            "icon_url": _url(
+                author.get("icon_url"),
+                "Author icon URL",
+            ),
         },
         "footer": {
-            "text": _text(footer.get("text"), LIMITS["footer"], "The footer text"),
-            "icon_url": _url(footer.get("icon_url"), "The footer icon"),
+            "text": _text(
+                footer.get("text"),
+                LIMITS["footer"],
+                "Footer",
+            ),
+            "icon_url": (
+                "server"
+                if isinstance(footer.get("icon_url"), str)
+                and footer.get("icon_url").strip().lower() == "server"
+                else _url(
+                    footer.get("icon_url"),
+                    "Footer icon URL",
+                )
+            ),
         },
-        "image_url": _url(image.get("url"), "The image"),
-        "thumbnail_url": _url(thumbnail.get("url"), "The thumbnail"),
+        "image_url": _url(
+            image.get("url"),
+            "Image URL",
+        ),
+        "thumbnail_url": (
+            "server"
+            if isinstance(thumbnail.get("url"), str)
+            and thumbnail.get("url").strip().lower() == "server"
+            else _url(
+                thumbnail.get("url"),
+                "Thumbnail URL",
+            )
+        ),
         "fields": fields,
+        "timestamp": bool(data.get("timestamp")),
     }
-    if not (cleaned["title"] or cleaned["description"] or fields):
-        raise ValueError("The embed needs a title, a description, or at least one field.")
+
+    if not (
+        cleaned["title"]
+        or cleaned["description"]
+        or cleaned["fields"]
+    ):
+        raise ValueError(
+            "The embed needs a title, description, or at least one field."
+        )
+
+    _validate_total_length(cleaned)
+
     return cleaned
 
 
-# ----- building -------------------------------------------------------------------------
-
+# =============================================================================
+# PLACEHOLDERS
+# =============================================================================
 
 def _fill(text: str, guild: discord.Guild) -> str:
+    """Replace dynamic placeholders when posting an embed."""
+
     if not text:
         return text
-    return text.replace("{server}", guild.name).replace("{count}", str(guild.member_count or 0))
 
-
-def embed_from_saved(data: dict, guild: discord.Guild) -> discord.Embed:
-    """Build a discord.Embed from a saved embed. Also reads the older simple format."""
-    embed = discord.Embed(
-        title=_fill(data.get("title", ""), guild) or None,
-        description=_fill(data.get("description", ""), guild) or None,
-        url=data.get("url") or None,
-        color=int(data.get("color", DEFAULT_COLOR)),
+    return (
+        text
+        .replace("{server}", guild.name)
+        .replace(
+            "{count}",
+            str(guild.member_count or 0),
+        )
     )
 
+
+# =============================================================================
+# EMBED BUILDER
+# =============================================================================
+
+def embed_from_saved(
+    data: dict,
+    guild: discord.Guild,
+) -> discord.Embed:
+
+    footer = data.get("footer") or {}
+
+    # Support older saved formats.
+    if isinstance(footer, str):
+        footer = {"text": footer}
+
     author = _as_dict(data.get("author"))
+
+    embed = discord.Embed(
+        title=_fill(data.get("title", ""), guild) or None,
+        description=_fill(
+            data.get("description", ""),
+            guild,
+        ) or None,
+        url=data.get("url") or None,
+        color=int(
+            data.get("color", DEFAULT_COLOR)
+        ),
+    )
+
     if author.get("name"):
         embed.set_author(
             name=_fill(author["name"], guild),
@@ -203,24 +416,54 @@ def embed_from_saved(data: dict, guild: discord.Guild) -> discord.Embed:
             inline=field.get("inline", False),
         )
 
-    footer = data.get("footer") or {}
-    if isinstance(footer, str):  # older saved format
-        footer = {"text": footer}
     if footer.get("text") or footer.get("icon_url"):
-        embed.set_footer(text=_fill(footer.get("text", ""), guild) or "\u200b", icon_url=footer.get("icon_url") or None)
+        footer_icon = footer.get("icon_url", "")
+
+        if footer_icon.lower() == "server":
+            footer_icon = (
+                str(guild.icon.url)
+                if guild.icon else ""
+            )
+
+        embed.set_footer(
+            text=_fill(
+                footer.get("text", ""),
+                guild,
+            ) or "\u200b",
+            icon_url=footer_icon or None,
+        )
 
     if data.get("thumbnail_url"):
-        embed.set_thumbnail(url=data["thumbnail_url"])
+        thumbnail_url = data["thumbnail_url"]
+
+        if thumbnail_url.lower() == "server":
+            thumbnail_url = (
+                str(guild.icon.url)
+                if guild.icon else ""
+            )
+
+        if thumbnail_url:
+            embed.set_thumbnail(
+                url=thumbnail_url
+            )
+
     if data.get("image_url"):
-        embed.set_image(url=data["image_url"])
+        embed.set_image(
+            url=data["image_url"]
+        )
+
+    if data.get("timestamp"):
+        embed.timestamp = discord.utils.utcnow()
+
     return embed
 
 
-# ----- quick form -----------------------------------------------------------------------
+# =============================================================================
+# MANUAL EMBED CREATION MODAL
+# =============================================================================
 
-class EmbedForm(discord.ui.Modal, title="Create an embed"):
+class EmbedForm(discord.ui.Modal, title="Create an Embed"):
 
-    # 1. Main content
     embed_title = discord.ui.TextInput(
         label="Embed Title",
         required=False,
@@ -236,7 +479,6 @@ class EmbedForm(discord.ui.Modal, title="Create an embed"):
         placeholder="Enter your embed description...",
     )
 
-    # 2. Color
     color = discord.ui.TextInput(
         label="Embed Color",
         required=False,
@@ -244,32 +486,39 @@ class EmbedForm(discord.ui.Modal, title="Create an embed"):
         placeholder="Example: #ff69b4",
     )
 
-    # 3. Author and links
     author_settings = discord.ui.TextInput(
         label="Author & Links",
         style=discord.TextStyle.paragraph,
         required=False,
         max_length=1000,
-        placeholder="Name:\nIcon URL:\nAuthor URL:\nTitle URL:",
+        placeholder=(
+            "Name:\n"
+            "Icon URL:\n"
+            "Author URL:\n"
+            "Title URL:"
+        ),
     )
 
-    # 4. Media, footer, timestamp and custom fields
     appearance_settings = discord.ui.TextInput(
-        label="Images, Footer & Custom Fields",
+        label="Images, Footer & Fields",
         style=discord.TextStyle.paragraph,
         required=False,
         max_length=4000,
         placeholder=(
-            "Thumbnail:\nImage:\nFooter:\nFooter Icon:\n"
-            "Timestamp:\nField: name | value | inline"
+            "Thumbnail:\n"
+            "Image:\n"
+            "Footer:\n"
+            "Footer Icon:\n"
+            "Timestamp: yes\n"
+            "Field: name | value | inline"
         ),
     )
 
-    def __init__(self, target: discord.TextChannel) -> None:
-        super().__init__()
-        self.target = target
+    async def on_submit(
+        self,
+        interaction: discord.Interaction,
+    ) -> None:
 
-    async def on_submit(self, interaction: discord.Interaction) -> None:
         guild = interaction.guild
 
         if guild is None:
@@ -280,18 +529,25 @@ class EmbedForm(discord.ui.Modal, title="Create an embed"):
             return
 
         try:
-            # Main content
             title = self.embed_title.value.strip()
             description = self.description.value.strip()
 
-            color = parse_color(self.color.value.strip())
+            if len(title) > LIMITS["title"]:
+                raise ValueError("Title is too long.")
+
+            if len(description) > LIMITS["description"]:
+                raise ValueError("Description is too long.")
+
+            color = parse_color(
+                self.color.value.strip()
+            )
 
             if color is None:
                 raise ValueError(
                     "Invalid color. Use a six-character HEX color."
                 )
 
-            # Author and links
+            # Author settings
             author, _ = _parse_modal_settings(
                 self.author_settings.value,
                 {
@@ -302,7 +558,46 @@ class EmbedForm(discord.ui.Modal, title="Create an embed"):
                 },
             )
 
-            # Images, footer and fields
+            author_name = author.get("name", "")
+            author_icon = author.get("icon url", "")
+            author_url = author.get("author url", "")
+            title_url = author.get("title url", "")
+
+            if author_name.lower() == "server":
+                author_name = guild.name
+
+            if author_icon.lower() == "server":
+                author_icon = (
+                    str(guild.icon.url)
+                    if guild.icon else ""
+                )
+
+            author_icon = _url(
+                author_icon,
+                "Author icon URL",
+            )
+
+            author_url = _url(
+                author_url,
+                "Author URL",
+            )
+
+            title_url = _url(
+                title_url,
+                "Title URL",
+            )
+
+            if (
+                author_icon or author_url
+            ) and not author_name:
+                raise ValueError(
+                    "Author Name is required when using an author icon or URL."
+                )
+
+            if len(author_name) > LIMITS["author"]:
+                raise ValueError("Author name is too long.")
+
+            # Appearance settings
             appearance, repeated = _parse_modal_settings(
                 self.appearance_settings.value,
                 {
@@ -316,60 +611,18 @@ class EmbedForm(discord.ui.Modal, title="Create an embed"):
                 repeatable={"field"},
             )
 
-            # Title URL
-            title_url = author.get("title url", "")
-
-            if title_url and not is_web_url(title_url):
-                raise ValueError("Title URL must be a valid HTTP or HTTPS link.")
-
-            # Author
-            author_name = author.get("name", "")
-            author_icon = author.get("icon url", "")
-            author_url = author.get("author url", "")
-
-            if author_icon.lower() == "server":
-                author_icon = guild.icon.url if guild.icon else ""
-
-            elif author_icon:
-                author_icon = _url(author_icon, "Author icon URL")
-
-            if author_url:
-                author_url = _url(author_url, "Author URL")
-
-            if author_name.lower() == "server":
-                author_name = guild.name
-
-            if (author_icon or author_url) and not author_name:
-                raise ValueError(
-                    "Author Name is required when using an author icon or URL."
-                )
-
-            # Build embed
-            embed = discord.Embed(
-                title=_fill(title, guild) or None,
-                description=_fill(description, guild) or None,
-                url=title_url or None,
-                color=color,
-            )
-
-            if author_name:
-                embed.set_author(
-                    name=_fill(author_name, guild),
-                    icon_url=author_icon or None,
-                    url=author_url or None,
-                )
-
             # Thumbnail
             thumbnail = appearance.get("thumbnail", "")
 
             if thumbnail.lower() == "member":
-                thumbnail = interaction.user.display_avatar.url
+                thumbnail = str(
+                    interaction.user.display_avatar.url
+                )
 
-            elif thumbnail:
-                thumbnail = _url(thumbnail, "Thumbnail URL")
-
-            if thumbnail:
-                embed.set_thumbnail(url=thumbnail)
+            thumbnail = _url(
+                thumbnail,
+                "Thumbnail URL",
+            )
 
             # Main image
             image = appearance.get("image", "")
@@ -379,108 +632,164 @@ class EmbedForm(discord.ui.Modal, title="Create an embed"):
                     raise ValueError(
                         "This server does not have a banner."
                     )
-                image = guild.banner.url
 
-            elif image:
-                image = _url(image, "Image URL")
+                image = str(guild.banner.url)
 
-            if image:
-                embed.set_image(url=image)
+            image = _url(
+                image,
+                "Image URL",
+            )
 
             # Footer
             footer_text = appearance.get("footer", "")
             footer_icon = appearance.get("footer icon", "")
 
+            if len(footer_text) > LIMITS["footer"]:
+                raise ValueError("Footer text is too long.")
+
             if footer_icon.lower() == "server":
-                footer_icon = guild.icon.url if guild.icon else ""
-
-            elif footer_icon:
-                footer_icon = _url(footer_icon, "Footer icon URL")
-
-            if footer_text or footer_icon:
-                embed.set_footer(
-                    text=_fill(footer_text, guild) or "\u200b",
-                    icon_url=footer_icon or None,
+                footer_icon = (
+                    str(guild.icon.url)
+                    if guild.icon else ""
                 )
 
+            footer_icon = _url(
+                footer_icon,
+                "Footer icon URL",
+            )
+
             # Timestamp
-            timestamp = appearance.get("timestamp", "").lower()
+            timestamp_value = appearance.get(
+                "timestamp",
+                "",
+            ).lower()
 
-            if timestamp in {"yes", "true", "on", "1"}:
-                embed.timestamp = discord.utils.utcnow()
-
-            elif timestamp not in {"", "no", "false", "off", "0"}:
+            if timestamp_value not in {
+                "",
+                "yes",
+                "true",
+                "on",
+                "1",
+                "no",
+                "false",
+                "off",
+                "0",
+            }:
                 raise ValueError(
                     "Timestamp must be yes or no."
                 )
+
+            timestamp = timestamp_value in {
+                "yes",
+                "true",
+                "on",
+                "1",
+            }
 
             # Custom fields
             fields = repeated.get("field", [])
 
             if len(fields) > MAX_FIELDS:
                 raise ValueError(
-                    f"You can add a maximum of {MAX_FIELDS} fields."
+                    f"Maximum {MAX_FIELDS} custom fields allowed."
                 )
 
+            cleaned_fields = []
+
             for item in fields:
-                parts = [part.strip() for part in item.split("|", 2)]
+                parts = [
+                    part.strip()
+                    for part in item.split("|", 2)
+                ]
 
                 if len(parts) < 2:
                     raise ValueError(
-                        "Invalid field format. Use: name | value | true/false"
+                        "Invalid field format. Use:\n"
+                        "Field: name | value | true/false"
                     )
 
                 field_name = parts[0]
                 field_value = parts[1]
-                inline_value = parts[2].lower() if len(parts) == 3 else "false"
+
+                inline_value = (
+                    parts[2].lower()
+                    if len(parts) == 3
+                    else "false"
+                )
 
                 if not field_name or not field_value:
                     raise ValueError(
-                        "Every custom field needs a name and value."
+                        "Every field needs a name and value."
                     )
 
                 if len(field_name) > LIMITS["field_name"]:
-                    raise ValueError("A field name is too long.")
-
-                if len(field_value) > LIMITS["field_value"]:
-                    raise ValueError("A field value is too long.")
-
-                if inline_value not in {
-                    "true", "false", "yes", "no",
-                    "1", "0", "inline", "block",
-                }:
                     raise ValueError(
-                        "Field inline value must be true or false."
+                        "A field name is too long."
                     )
 
-                inline = inline_value in {"true", "yes", "1", "inline"}
+                if len(field_value) > LIMITS["field_value"]:
+                    raise ValueError(
+                        "A field value is too long."
+                    )
 
-                embed.add_field(
-                    name=_fill(field_name, guild),
-                    value=_fill(field_value, guild),
-                    inline=inline,
-                )
+                if inline_value not in {
+                    "true",
+                    "false",
+                    "yes",
+                    "no",
+                    "1",
+                    "0",
+                    "inline",
+                    "block",
+                }:
+                    raise ValueError(
+                        "Field inline must be true or false."
+                    )
 
-            if not (embed.title or embed.description or embed.fields):
+                inline = inline_value in {
+                    "true",
+                    "yes",
+                    "1",
+                    "inline",
+                }
+
+                cleaned_fields.append({
+                    "name": field_name,
+                    "value": field_value,
+                    "inline": inline,
+                })
+
+            # Final saved data
+            data = {
+                "title": title,
+                "description": description,
+                "url": title_url,
+                "color": color,
+                "author": {
+                    "name": author_name,
+                    "url": author_url,
+                    "icon_url": author_icon,
+                },
+                "footer": {
+                    "text": footer_text,
+                    "icon_url": footer_icon,
+                },
+                "image_url": image,
+                "thumbnail_url": thumbnail,
+                "fields": cleaned_fields,
+                "timestamp": timestamp,
+            }
+
+            if not (
+                data["title"]
+                or data["description"]
+                or data["fields"]
+            ):
                 raise ValueError(
-                    "Add a title, description, or at least one custom field."
+                    "Add a title, description, or at least one field."
                 )
 
-            total_length = (
-                len(embed.title or "")
-                + len(embed.description or "")
-                + len(embed.author.name or "")
-                + len(embed.footer.text or "")
-                + sum(
-                    len(field.name) + len(field.value)
-                    for field in embed.fields
-                )
-            )
-
-            if total_length > 6000:
-                raise ValueError(
-                    "The total embed content exceeds Discord's 6000-character limit."
-                )
+            _validate_total_length(data)
 
         except ValueError as error:
             await interaction.response.send_message(
@@ -490,207 +799,538 @@ class EmbedForm(discord.ui.Modal, title="Create an embed"):
             return
 
         try:
-            await self.target.send(
+            key = interaction.client.saved_embeds.create(
+                guild.id,
+                data,
+            )
+
+        except Exception:
+            log.exception(
+                "Failed to save manually created embed."
+            )
+
+            await interaction.response.send_message(
+                "Couldn't save your embed. Please try again.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.send_message(
+            (
+                "Your embed has been saved successfully!\n\n"
+                f"**Generated Key:** `{key}`\n\n"
+                f"Preview: `/embedpreview {key}`\n"
+                f"Post: `/embedsend {key}`"
+            ),
+            ephemeral=True,
+            allowed_mentions=NO_MENTIONS,
+        )
+
+
+# =============================================================================
+# EMBED CREATION VIEW
+# =============================================================================
+
+class CreateEmbedView(discord.ui.View):
+
+    def __init__(self, author_id: int):
+        super().__init__(timeout=120)
+        self.author_id = author_id
+
+    async def interaction_check(
+        self,
+        interaction: discord.Interaction,
+    ) -> bool:
+
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(
+                "Only the person who ran this command can use these buttons.",
+                ephemeral=True,
+            )
+            return False
+
+        return True
+
+    @discord.ui.button(
+        label="Create Manually",
+        style=discord.ButtonStyle.primary,
+        emoji="📝",
+    )
+    async def manual_create(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ) -> None:
+
+        await interaction.response.send_modal(
+            EmbedForm()
+        )
+
+
+# =============================================================================
+# EMBEDS COG
+# =============================================================================
+
+class Embeds(commands.Cog):
+
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+
+    # -------------------------------------------------------------------------
+    # SAVING JSON ATTACHMENTS
+    # -------------------------------------------------------------------------
+
+    async def _import_attachment(
+        self,
+        attachment: discord.Attachment,
+    ) -> dict:
+
+        if not attachment.filename.lower().endswith(".json"):
+            raise ValueError(
+                "Please upload a valid `.json` file."
+            )
+
+        if attachment.size > MAX_JSON_LENGTH:
+            raise ValueError(
+                f"JSON file cannot exceed {MAX_JSON_LENGTH} bytes."
+            )
+
+        try:
+            raw = await attachment.read()
+            raw = raw.decode("utf-8-sig")
+
+        except (UnicodeDecodeError, discord.HTTPException) as error:
+            raise ValueError(
+                "Couldn't read the uploaded JSON file."
+            ) from error
+
+        return clean_embed_json(raw)
+
+    # -------------------------------------------------------------------------
+    # POST SAVED EMBED
+    # -------------------------------------------------------------------------
+
+    async def _post_saved(
+        self,
+        guild: discord.Guild,
+        channel: discord.TextChannel,
+        key: str,
+    ) -> str:
+
+        data = self.bot.saved_embeds.get(
+            guild.id,
+            key,
+        )
+
+        if data is None:
+            return (
+                f"There's no saved embed called `{key}`. "
+                "Use `/embedlist` to see saved embeds."
+            )
+
+        try:
+            embed = embed_from_saved(
+                data,
+                guild,
+            )
+
+            await channel.send(
                 embed=embed,
                 allowed_mentions=NO_MENTIONS,
             )
 
         except discord.Forbidden:
-            await interaction.response.send_message(
-                f"I can't send messages in {self.target.mention}. "
-                "Check my permissions there.",
-                ephemeral=True,
+            return (
+                f"I can't send messages in {channel.mention}. "
+                "Check my permissions there."
             )
-            return
 
         except discord.HTTPException as error:
-            log.warning("Embed creation failed: %s", error)
-            await interaction.response.send_message(
-                "Discord couldn't send this embed. Please check its contents.",
-                ephemeral=True,
+            log.warning(
+                "Saved embed %s failed: %s",
+                key,
+                error,
             )
-            return
 
-        await interaction.response.send_message(
-            f"Embed successfully posted in {self.target.mention}.",
-            ephemeral=True,
-        )
-
-class CreateEmbedView(discord.ui.View):
-    def __init__(
-        self,
-        target: discord.TextChannel,
-        author_id: int
-    ) -> None:
-        super().__init__(timeout=120)
-        self.target = target
-        self.author_id = author_id
-
-    @discord.ui.button(
-        label="Create Embed",
-        style=discord.ButtonStyle.primary,
-        emoji="📝"
-    )
-    async def create_embed(
-        self,
-        interaction: discord.Interaction,
-        button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self.author_id:
-            await interaction.response.send_message(
-                "Only the person who ran this command can use this button.",
-                ephemeral=True
-            )
-            return
-
-        await interaction.response.send_modal(
-            EmbedForm(self.target)
-        )
-
-
-# ----- cog ------------------------------------------------------------------------------
-
-
-class Embeds(commands.Cog):
-    def __init__(self, bot: commands.Bot) -> None:
-        self.bot = bot
-
-    async def _post_saved(self, guild: discord.Guild, channel, key: str) -> str:
-        data = self.bot.saved_embeds.get(guild.id, key)
-        if data is None:
-            return f"There's no saved embed called `{key}`. Use `/embedlist` to see them."
-        try:
-            await channel.send(embed=embed_from_saved(data, guild), allowed_mentions=NO_MENTIONS)
-        except discord.Forbidden:
-            return f"I can't send messages in {channel.mention}. Check my permissions there."
-        except discord.HTTPException as error:
-            log.warning("Saved embed %s failed: %s", key, error)
             return "Discord rejected that saved embed."
-        return f"Posted `{key}` in {channel.mention}."
 
-    # ----- /embed (quick form) ---------------------------------------------------------
+        return f"Successfully posted `{key}` in {channel.mention}."
 
-    @app_commands.command(name="embed", description="Create and post an embed using a quick form")
-    @app_commands.describe(channel="Where to post it (default: this channel)")
+    # =========================================================================
+    # /embed
+    # =========================================================================
+
+    @app_commands.command(
+        name="embed",
+        description="Create and save an embed manually or using a JSON file",
+    )
+    @app_commands.describe(
+        json_file="Optional Discord embed JSON file",
+    )
     @app_commands.guild_only()
-    @app_commands.default_permissions(manage_messages=True)
-    @app_commands.checks.has_permissions(manage_messages=True)
+    @app_commands.default_permissions(
+        manage_messages=True
+    )
+    @app_commands.checks.has_permissions(
+        manage_messages=True
+    )
     async def embed(
         self,
         interaction: discord.Interaction,
-        channel: discord.TextChannel | None = None
+        json_file: discord.Attachment | None = None,
     ) -> None:
 
-        target = channel or interaction.channel
+        guild = interaction.guild
 
-        if getattr(interaction, "is_prefix_command", False):
-            if not interaction.permissions.manage_messages:
-                await interaction.response.send_message(
-                    "You need Manage Messages for this.",
-                    ephemeral=True
-                )
-                return
-
+        if guild is None:
             await interaction.response.send_message(
-                f"Ready to create an embed in {target.mention}!",
-                view=CreateEmbedView(target, interaction.user.id)
-            )
-            return
-
-        await interaction.response.send_modal(
-            EmbedForm(target)
-        )
-
-    # ----- saved embeds ----------------------------------------------------------------
-
-    @app_commands.command(name="embedimport", description="Save an embed under a key, from embed JSON")
-    @app_commands.describe(key="Short name, e.g. welcome (letters, numbers, - and _)", embed_json="The embed JSON")
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_messages=True)
-    @app_commands.checks.has_permissions(manage_messages=True)
-    async def embedimport(self, interaction: discord.Interaction, key: str, embed_json: str) -> None:
-        if not interaction.permissions.manage_messages:  # prefix calls skip the decorator above
-            await interaction.response.send_message("You need Manage Messages for this.", ephemeral=True)
-            return
-        normalized = normalize_key(key or "")
-        if normalized is None:
-            await interaction.response.send_message(
-                "Keys can only use letters, numbers, `-` and `_` (up to 32 characters).",
+                "This command can only be used inside a server.",
                 ephemeral=True,
             )
             return
-        try:
-            data = clean_embed_json(embed_json or "")
-        except ValueError as error:
-            await interaction.response.send_message(str(error), ephemeral=True)
+
+        if not interaction.permissions.manage_messages:
+            await interaction.response.send_message(
+                "You need Manage Messages for this.",
+                ephemeral=True,
+            )
             return
-        replaced = self.bot.saved_embeds.save(interaction.guild_id, normalized, data)
-        note = " (replaced the old one)" if replaced else ""
-        await interaction.response.send_message(
-            f"Saved `{normalized}`{note}. Preview with `/embedpreview {normalized}`, post with `/embedsend {normalized}`.",
-            ephemeral=True,
+
+        # JSON attachment mode
+        if json_file is not None:
+            await interaction.response.defer(
+                ephemeral=True
+            )
+
+            try:
+                data = await self._import_attachment(
+                    json_file
+                )
+
+                key = self.bot.saved_embeds.create(
+                    guild.id,
+                    data,
+                )
+
+            except ValueError as error:
+                await interaction.followup.send(
+                    f"Invalid embed JSON: {error}",
+                    ephemeral=True,
+                )
+                return
+
+            except Exception:
+                log.exception(
+                    "Failed to import embed JSON attachment."
+                )
+
+                await interaction.followup.send(
+                    "Couldn't save your embed. Please try again.",
+                    ephemeral=True,
+                )
+                return
+
+            await interaction.followup.send(
+                (
+                    "Your JSON embed has been saved successfully!\n\n"
+                    f"**Generated Key:** `{key}`\n\n"
+                    f"Preview: `/embedpreview {key}`\n"
+                    f"Post: `/embedsend {key}`"
+                ),
+                ephemeral=True,
+                allowed_mentions=NO_MENTIONS,
+            )
+            return
+
+        # Manual creation mode
+        view = CreateEmbedView(
+            author_id=interaction.user.id,
         )
 
-    @app_commands.command(name="embedpreview", description="Preview a saved embed (only you see it)")
-    @app_commands.describe(key="The saved embed's key")
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_messages=True)
-    @app_commands.checks.has_permissions(manage_messages=True)
-    async def embedpreview(self, interaction: discord.Interaction, key: str) -> None:
-        if not interaction.permissions.manage_messages:  # prefix calls skip the decorator above
-            await interaction.response.send_message("You need Manage Messages for this.", ephemeral=True)
-            return
-        normalized = normalize_key(key) or key.strip().lower()
-        data = self.bot.saved_embeds.get(interaction.guild_id, normalized)
-        if data is None:
-            await interaction.response.send_message("No saved embed has that key.", ephemeral=True)
-            return
+        menu_embed = discord.Embed(
+            title="Create an Embed",
+            description=(
+                "Choose how you'd like to create your embed.\n\n"
+                "📝 **Create Manually**\n"
+                "Open an interactive form and customize your embed.\n\n"
+                "📄 **Upload JSON**\n"
+                "Run `/embed` again and attach your Discord embed JSON file.\n\n"
+                "Your embed will automatically receive a unique key."
+            ),
+            color=DEFAULT_COLOR,
+        )
+
         await interaction.response.send_message(
-            embed=embed_from_saved(data, interaction.guild),
+            embed=menu_embed,
+            view=view,
             ephemeral=True,
             allowed_mentions=NO_MENTIONS,
         )
 
-    @app_commands.command(name="embedsend", description="Post a saved embed by its key")
-    @app_commands.describe(key="The saved embed's key", channel="Where to post it (default: this channel)")
-    @app_commands.guild_only()
-    @app_commands.default_permissions(manage_messages=True)
-    @app_commands.checks.has_permissions(manage_messages=True)
-    async def embedsend(self, interaction: discord.Interaction, key: str, channel: discord.TextChannel | None = None) -> None:
-        if not interaction.permissions.manage_messages:  # prefix calls skip the decorator above
-            await interaction.response.send_message("You need Manage Messages for this.", ephemeral=True)
-            return
-        await interaction.response.defer(ephemeral=True)
-        normalized = normalize_key(key) or key.strip().lower()
-        text = await self._post_saved(interaction.guild, channel or interaction.channel, normalized)
-        await interaction.followup.send(text, ephemeral=True, allowed_mentions=NO_MENTIONS)
+    # =========================================================================
+    # /embedpreview
+    # =========================================================================
 
-    @app_commands.command(name="embedlist", description="List saved embed keys in this server")
+    @app_commands.command(
+        name="embedpreview",
+        description="Preview a saved embed privately",
+    )
+    @app_commands.describe(
+        key="The saved embed's key",
+    )
     @app_commands.guild_only()
-    @app_commands.default_permissions(manage_messages=True)
-    @app_commands.checks.has_permissions(manage_messages=True)
-    async def embedlist(self, interaction: discord.Interaction) -> None:
-        if not interaction.permissions.manage_messages:  # prefix calls skip the decorator above
-            await interaction.response.send_message("You need Manage Messages for this.", ephemeral=True)
-            return
-        keys = self.bot.saved_embeds.list_keys(interaction.guild_id)
-        text = ", ".join(f"`{key}`" for key in keys) if keys else "No saved embeds yet. Use `/embedimport`."
-        await interaction.response.send_message(text[:1900], ephemeral=True, allowed_mentions=NO_MENTIONS)
+    @app_commands.default_permissions(
+        manage_messages=True
+    )
+    @app_commands.checks.has_permissions(
+        manage_messages=True
+    )
+    async def embedpreview(
+        self,
+        interaction: discord.Interaction,
+        key: str,
+    ) -> None:
 
-    @app_commands.command(name="embeddelete", description="Delete a saved embed")
-    @app_commands.describe(key="The saved embed's key")
+        if not interaction.permissions.manage_messages:
+            await interaction.response.send_message(
+                "You need Manage Messages for this.",
+                ephemeral=True,
+            )
+            return
+
+        normalized = normalize_key(key)
+
+        if normalized is None:
+            await interaction.response.send_message(
+                "Invalid embed key.",
+                ephemeral=True,
+            )
+            return
+
+        data = self.bot.saved_embeds.get(
+            interaction.guild.id,
+            normalized,
+        )
+
+        if data is None:
+            await interaction.response.send_message(
+                "No saved embed has that key.",
+                ephemeral=True,
+            )
+            return
+
+        try:
+            embed = embed_from_saved(
+                data,
+                interaction.guild,
+            )
+
+        except (ValueError, TypeError, KeyError) as error:
+            log.warning(
+                "Could not preview embed %s: %s",
+                normalized,
+                error,
+            )
+
+            await interaction.response.send_message(
+                "This saved embed contains invalid data.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.send_message(
+            embed=embed,
+            ephemeral=True,
+            allowed_mentions=NO_MENTIONS,
+        )
+
+    # =========================================================================
+    # /embedsend
+    # =========================================================================
+
+    @app_commands.command(
+        name="embedsend",
+        description="Post a saved embed in a channel",
+    )
+    @app_commands.describe(
+        key="The saved embed's key",
+        channel="Where to post it (default: current channel)",
+    )
     @app_commands.guild_only()
-    @app_commands.default_permissions(manage_messages=True)
-    @app_commands.checks.has_permissions(manage_messages=True)
-    async def embeddelete(self, interaction: discord.Interaction, key: str) -> None:
-        if not interaction.permissions.manage_messages:  # prefix calls skip the decorator above
-            await interaction.response.send_message("You need Manage Messages for this.", ephemeral=True)
-            return
-        cleaned = key.strip().lower()
-        removed = self.bot.saved_embeds.delete(interaction.guild_id, cleaned)
-        text = f"Deleted `{cleaned}`." if removed else "No saved embed has that key."
-        await interaction.response.send_message(text, ephemeral=True)
+    @app_commands.default_permissions(
+        manage_messages=True
+    )
+    @app_commands.checks.has_permissions(
+        manage_messages=True
+    )
+    async def embedsend(
+        self,
+        interaction: discord.Interaction,
+        key: str,
+        channel: discord.TextChannel | None = None,
+    ) -> None:
 
+        if not interaction.permissions.manage_messages:
+            await interaction.response.send_message(
+                "You need Manage Messages for this.",
+                ephemeral=True,
+            )
+            return
+
+        normalized = normalize_key(key)
+
+        if normalized is None:
+            await interaction.response.send_message(
+                "Invalid embed key.",
+                ephemeral=True,
+            )
+            return
+
+        target = channel or interaction.channel
+
+        if not isinstance(target, discord.TextChannel):
+            await interaction.response.send_message(
+                "Please select a valid text channel.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.defer(
+            ephemeral=True
+        )
+
+        result = await self._post_saved(
+            interaction.guild,
+            target,
+            normalized,
+        )
+
+        await interaction.followup.send(
+            result,
+            ephemeral=True,
+            allowed_mentions=NO_MENTIONS,
+        )
+
+    # =========================================================================
+    # /embedlist
+    # =========================================================================
+
+    @app_commands.command(
+        name="embedlist",
+        description="List all saved embeds in this server",
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(
+        manage_messages=True
+    )
+    @app_commands.checks.has_permissions(
+        manage_messages=True
+    )
+    async def embedlist(
+        self,
+        interaction: discord.Interaction,
+    ) -> None:
+
+        if not interaction.permissions.manage_messages:
+            await interaction.response.send_message(
+                "You need Manage Messages for this.",
+                ephemeral=True,
+            )
+            return
+
+        keys = self.bot.saved_embeds.list_keys(
+            interaction.guild.id
+        )
+
+        if not keys:
+            content = (
+                "No saved embeds yet. "
+                "Use `/embed` to create one."
+            )
+
+        else:
+            lines = [
+                f"• `{key}`"
+                for key in keys
+            ]
+
+            content = (
+                f"**Saved Embeds ({len(keys)})**\n\n"
+                + "\n".join(lines)
+            )
+
+        await interaction.response.send_message(
+            content[:1900],
+            ephemeral=True,
+            allowed_mentions=NO_MENTIONS,
+        )
+
+    # =========================================================================
+    # /embeddelete
+    # =========================================================================
+
+    @app_commands.command(
+        name="embeddelete",
+        description="Delete a saved embed",
+    )
+    @app_commands.describe(
+        key="The saved embed's key",
+    )
+    @app_commands.guild_only()
+    @app_commands.default_permissions(
+        manage_messages=True
+    )
+    @app_commands.checks.has_permissions(
+        manage_messages=True
+    )
+    async def embeddelete(
+        self,
+        interaction: discord.Interaction,
+        key: str,
+    ) -> None:
+
+        if not interaction.permissions.manage_messages:
+            await interaction.response.send_message(
+                "You need Manage Messages for this.",
+                ephemeral=True,
+            )
+            return
+
+        normalized = normalize_key(key)
+
+        if normalized is None:
+            await interaction.response.send_message(
+                "Invalid embed key.",
+                ephemeral=True,
+            )
+            return
+
+        removed = self.bot.saved_embeds.delete(
+            interaction.guild.id,
+            normalized,
+        )
+
+        if removed:
+            content = (
+                f"Successfully deleted `{normalized}`."
+            )
+        else:
+            content = (
+                "No saved embed has that key."
+            )
+
+        await interaction.response.send_message(
+            content,
+            ephemeral=True,
+            allowed_mentions=NO_MENTIONS,
+        )
+
+
+# =============================================================================
+# COG SETUP
+# =============================================================================
 
 async def setup(bot: commands.Bot) -> None:
-    await bot.add_cog(Embeds(bot))
+    await bot.add_cog(
+        Embeds(bot)
+    )

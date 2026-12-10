@@ -25,12 +25,12 @@ NO_MENTIONS = discord.AllowedMentions(everyone=False, roles=False, users=True)
 # Placeholders: {user} (mention), {server} (server name), {count} (member number).
 
 CHANNELS = {
-    "rules": 1579790194268180500,
-    "about": 1579790194268180500,
-    "chat": 1579790194268180500,
-    "mc_info": 1579790194268180500,
-    "mc_intro": 1579790194268180500,
-    "mc_ingame": 1579790194268180500,
+    "rules": 1580504925429964880,
+    "about": 1580504925429964880,
+    "chat": 1580504925429964880,
+    "mc_info": 1580504925429964880,
+    "mc_intro": 1580504925429964880,
+    "mc_ingame": 1580504925429964880,
 }
 
 DIVIDER = "===================================="

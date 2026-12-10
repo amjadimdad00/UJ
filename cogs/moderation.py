@@ -358,6 +358,7 @@ class ClearMembersDMView(discord.ui.View):
         self.requester_id = requester_id
         self.guild = guild
         self.delete_on_finish = delete_on_finish
+        self.message: discord.Message | None = None
 
     async def on_timeout(self) -> None:
         if self.delete_on_finish and self.message is not None:
@@ -517,6 +518,7 @@ class ClearSpecialDMView(discord.ui.View):
         self.special_user_id = special_user_id
         self.messages = messages
         self.delete_on_finish = delete_on_finish
+        self.message: discord.Message | None = None
 
     async def on_timeout(self) -> None:
         if self.delete_on_finish and self.message is not None:
@@ -1652,8 +1654,13 @@ class Moderation(commands.Cog):
         )
         if special_user_id is None:
             await i.edit_original_response(
-                content="No valid SPECIAL user ID is configured; no messages were accessed."
+                content=(
+                    f"Found {len(bot_messages)} message(s) authored by this bot in the "
+                    "SPECIAL user's DM. Confirm to delete only those messages."
+                ),
+                view=view,
             )
+            view.message = await i.original_response()
             return
         if self.bot.user is None:
             await i.edit_original_response(

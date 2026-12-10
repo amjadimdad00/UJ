@@ -39,7 +39,6 @@ PREFIX_TO_SLASH_COMMAND = {
     "birthdaydisable": "birthdaydisable",
     "role": "role",
     "embed": "embed",
-    "embedimport": "embedimport",
     "embedpreview": "embedpreview",
     "embedsend": "embedsend",
     "embedlist": "embedlist",
@@ -60,6 +59,8 @@ _PRIVATE_PREFIX_COMMANDS = {
     "birthdaytest",
     "birthdaydisable",
     "role",
+    "embed",
+    "embedpreview",
     "embedsave",
     "embedsend",
     "embedlist",
@@ -163,6 +164,9 @@ class _PrefixInteraction:
                 "I couldn't send you a private response. Please enable DMs from this server."
             )
 
+    async def original_response(self):
+        return self._ctx.message
+
     async def edit_original_response(self, content=None, **kwargs):
         return await self._send(content, ephemeral=self._ephemeral, **kwargs)
 
@@ -217,7 +221,7 @@ async def _parse_arguments(
 
     if name in {
         "ping", "about", "forgetme", "clearmembersdm", "clearspecialdm",
-        "lock", "unlock", "nuke", "avatar",
+        "lock", "unlock", "nuke",
     }:
         if values:
             raise PrefixArgumentError(f"?{name} does not accept arguments.")
@@ -280,6 +284,17 @@ async def _parse_arguments(
         if delete_days_seen:
             return [target, reason or "No reason given", delete_days]
         return [target, reason] if reason else [target]
+    if name == "avatar":
+        if len(values) > 1:
+            raise PrefixArgumentError(
+                "?avatar accepts only one user."
+            )
+        if not values:
+            return [None]
+        try:
+            return [await _user(ctx, values[0])]
+        except commands.UserNotFound:
+            return [await _member(ctx, values[0])]
     if name == "unban":
         if len(values) != 1:
             raise PrefixArgumentError("?unban requires one Discord user ID.")
@@ -312,18 +327,17 @@ async def _parse_arguments(
             raise PrefixArgumentError("Use ?role give @member @role or ?role remove @member @role.")
         return [values[0].lower(), await _member(ctx, values[1]), await _role(ctx, values[2])]
     if name == "embed":
-        if len(values) > 1:
-            raise PrefixArgumentError("Use ?embed [#channel].")
-
-        if not values:
-            return [None]
-
-        return [await _text_channel(ctx, values[0])]
-    if name == "embedimport":
-        parts = arguments.split(maxsplit=1)
-        if len(parts) != 2:
-            raise PrefixArgumentError("Use ?embedimport <key> <embed JSON>.")
-        return parts
+        if values:
+            raise PrefixArgumentError(
+                "Use ?embed and optionally attach a .json file."
+            )
+        attachments = ctx.message.attachments
+        if len(attachments) > 1:
+            raise PrefixArgumentError(
+                "Please attach only one JSON file."
+            )
+        attachment = attachments[0] if attachments else None
+        return [attachment]
     if name == "embedpreview":
         if len(values) != 1:
             raise PrefixArgumentError("Use ?embedpreview <key>.")
